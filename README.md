@@ -1,5 +1,7 @@
 # Mars Perseverance Rover
 
+**[Play it in your browser](https://graiphenedino.github.io/mars-perseverance/)**
+
 A 3D puzzle game about pathfinding. Draw a route for the rover across a 10x10 Martian grid, then
 compare its battery drain with A*, Dijkstra, Greedy BFS, BFS, DFS or a random walk. It also has a
 2D algorithm simulator, a level builder, a garage of rover skins, and a Benchmark Lab for comparing
@@ -52,8 +54,9 @@ tests/          Unit tests for js/core and js/research
 Searches, route planning and map generation are written in Rust and compiled to WebAssembly
 (`js/core/engine.wasm`). `js/core/wasm.js` loads it. Everything else is JavaScript.
 
-To change the engine, install [Rust](https://rustup.rs) 1.101 or later with the
-`wasm32-unknown-unknown` target, and a C compiler, which `cargo test` needs for linking. After every edit, run on Linux, macOS or WSL:
+To change the engine, install [Rust](https://rustup.rs) and a C compiler, which `cargo test` needs
+for linking. `engine/rust-toolchain.toml` pins the Rust version, because another one would build a
+different `engine.wasm`. After every edit, run on Linux, macOS or WSL:
 
 ```sh
 cd engine
@@ -64,6 +67,12 @@ sh build.sh   # compiles and replaces js/core/engine.wasm
 
 Commit `engine.wasm` together with the source. `npm test` checks the compiled engine, including that
 its results have not changed since version 1.1.0.
+
+## Tests and publishing
+
+GitHub runs `.github/workflows/ci.yml` on every push. It tests the app and the engine, and checks
+that `engine.wasm` was built from the current source. If everything passes on `main`, it publishes
+the game.
 
 ## Research
 

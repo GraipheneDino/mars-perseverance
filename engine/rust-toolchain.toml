@@ -1,0 +1,5 @@
+# Pinned, because another compiler version would build a different engine.wasm from the same source.
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

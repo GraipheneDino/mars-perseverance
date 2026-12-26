@@ -1,0 +1,72 @@
+# Tests every push and pull request. Pushes to main that pass are published on GitHub Pages.
+name: Test and deploy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-app:
+    name: App (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [20, 24] # The oldest supported version and a current one
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  test-engine:
+    name: Engine (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the compiler pinned in rust-toolchain.toml
+        run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Check that engine.wasm matches its source
+        run: |
+          sh build.sh
+          git diff --exit-code --stat ../js/core/engine.wasm || {
+            echo "::error::engine.wasm is out of date. Run engine/build.sh and commit the result."
+            exit 1
+          }
+
+  deploy:
+    name: Publish the game
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test-app, test-engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Collect the files that the game needs
+        run: mkdir site && cp -r index.html css js site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
