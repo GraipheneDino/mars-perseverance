@@ -1,0 +1,96 @@
+import { orbitBy, zoomBy } from './camera.js';
+import { getTileAt } from './level-view.js';
+
+const WHEEL_ZOOM_SPEED = 0.015;
+const PINCH_ZOOM_SPEED = 0.05;
+
+function getTouchDistance([a, b]) {
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+/**
+ * Translates canvas input into camera movement and path drawing.
+ *
+ * @param {HTMLCanvasElement} canvas
+ * @param {object} handlers
+ * @param {() => boolean} handlers.isZoomEnabled
+ * @param {() => boolean} handlers.isOrbitLocked
+ * @param {() => boolean} handlers.isDrawing
+ * @param {(tile: object) => void} handlers.onTilePress May start a drawing.
+ * @param {(tile: object) => void} handlers.onTileDraw The pointer is over a tile while drawing.
+ * @param {() => void} handlers.onDrawEnd The pointer was released while drawing.
+ * @param {() => void} handlers.onDrawCancel A second finger turned the gesture into a pinch.
+ */
+export function setupPointerControls(canvas, handlers) {
+    let isOrbiting = false;
+    let lastPosition = { x: 0, y: 0 };
+    let lastTouchDistance = null;
+
+    function startOrbit({ clientX, clientY }) {
+        isOrbiting = true;
+        lastPosition = { x: clientX, y: clientY };
+    }
+
+    function continueOrbit({ clientX, clientY }) {
+        orbitBy(clientX - lastPosition.x, clientY - lastPosition.y);
+        lastPosition = { x: clientX, y: clientY };
+    }
+
+    canvas.addEventListener('pointerdown', (event) => {
+        const tile = getTileAt(event.clientX, event.clientY);
+        if (tile) handlers.onTilePress(tile);
+        if (!handlers.isDrawing() && !handlers.isOrbitLocked()) startOrbit(event);
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+        if (isOrbiting) {
+            continueOrbit(event);
+            return;
+        }
+        if (!handlers.isDrawing()) return;
+        const tile = getTileAt(event.clientX, event.clientY);
+        if (tile) handlers.onTileDraw(tile);
+    });
+
+    // On window, so releasing the pointer over the UI also ends the gesture.
+    window.addEventListener('pointerup', () => {
+        if (isOrbiting) isOrbiting = false;
+        else if (handlers.isDrawing()) handlers.onDrawEnd();
+    });
+
+    canvas.addEventListener('wheel', (event) => {
+        if (!handlers.isZoomEnabled()) return;
+        event.preventDefault();
+        zoomBy(event.deltaY * WHEEL_ZOOM_SPEED);
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', ({ touches }) => {
+        if (touches.length === 2) {
+            isOrbiting = false;
+            handlers.onDrawCancel();
+            lastTouchDistance = getTouchDistance(touches);
+        } else if (touches.length === 1 && !handlers.isDrawing()) {
+            startOrbit(touches[0]);
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (event) => {
+        const { touches } = event;
+        if (isOrbiting && touches.length === 1) {
+            event.preventDefault();
+            continueOrbit(touches[0]);
+        } else if (touches.length === 2 && lastTouchDistance !== null) {
+            event.preventDefault();
+            const distance = getTouchDistance(touches);
+            zoomBy((lastTouchDistance - distance) * PINCH_ZOOM_SPEED);
+            lastTouchDistance = distance;
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', ({ touches }) => {
+        if (touches.length < 2) {
+            lastTouchDistance = null;
+            isOrbiting = false;
+        }
+    });
+}

@@ -1,0 +1,62 @@
+body, html {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; touch-action: none;
+    font-family: 'Rajdhani', sans-serif;
+    background-color: #050505;
+    color: #c5c6c7;
+}
+
+#webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+#ui-layer {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+    pointer-events: none;
+    display: flex; flex-direction: column;
+}
+
+.interactive-ui { pointer-events: auto; }
+
+.glass-panel {
+    background: rgba(11, 12, 16, 0.75);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(69, 162, 158, 0.3);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+}
+
+.cyber-btn {
+    background: linear-gradient(45deg, #1f2833, #0b0c10);
+    border: 1px solid #45a29e; color: #66fcf1;
+    text-transform: uppercase; letter-spacing: 2px;
+    transition: all 0.2s ease;
+}
+.cyber-btn:hover {
+    background: rgba(69, 162, 158, 0.2);
+    box-shadow: 0 0 15px rgba(102, 252, 241, 0.4);
+}
+.cyber-btn:active { transform: scale(0.98); }
+
+.level-card { transition: all 0.3s ease; }
+.level-card:hover { transform: translateY(-5px); border-color: #66fcf1; box-shadow: 0 10px 20px rgba(102, 252, 241, 0.15); }
+.locked-level { opacity: 0.5; filter: grayscale(1); cursor: pointer; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #45a29e; border-radius: 3px; }
+
+.hud-sidebar { max-height: calc(100vh - 80px); overflow-y: auto; }
+
+/* Builder Grid */
+.builder-cell { width: 32px; height: 32px; cursor: crosshair; border: 1px solid rgba(102, 252, 241, 0.2); }
+@media (min-width: 768px) { .builder-cell { width: 44px; height: 44px; } }
+.tool-active { box-shadow: 0 0 10px #66fcf1; border-color: #66fcf1; }
+
+/* Learning Grid */
+.learn-cell { width: 30px; height: 30px; transition: all 0.2s ease; position: relative;}
+@media (min-width: 768px) { .learn-cell { width: 40px; height: 40px; } }
+.learn-crust { background-color: #7a3b2e; }
+.learn-sand { background-color: #c86b24; }
+.learn-boulder { background-color: #111111; border: 1px solid #333; }
+.learn-visited::after { content: ''; position: absolute; inset: 2px; background-color: #45a29e; opacity: 0.6; }
+.learn-path::after { content: ''; position: absolute; inset: 4px; background-color: #fce81a; box-shadow: 0 0 10px #fce81a; z-index: 10; border-radius: 2px;}
+
+.nav-btn.active { color: #ffffff; border-bottom: 2px solid #66fcf1; }

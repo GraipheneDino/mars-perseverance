@@ -1,0 +1,33 @@
+/** Grids are always square. */
+export const GRID_SIZE = 10;
+
+/** Terrain types. The value is the battery cost of driving onto the tile. */
+export const TERRAIN = Object.freeze({
+    CRUST: 1,
+    CRATER: 3,
+    SAND: 5,
+    BOULDER: 999 // Impassable
+});
+
+export const TERRAIN_COLORS = Object.freeze({
+    [TERRAIN.CRUST]: '#7a3b2e',
+    [TERRAIN.CRATER]: '#4a2618',
+    [TERRAIN.SAND]: '#c86b24',
+    [TERRAIN.BOULDER]: '#111111'
+});
+
+/** Battery drain refunded by each battery collected. */
+export const BATTERY_BONUS = 10;
+
+export const MAX_CUSTOM_BATTERIES = 3;
+
+/**
+ * Whether unlocked sectors are restored from localStorage on page load.
+ * Off: every visit starts with only Sector 1 unlocked.
+ */
+export const RESTORE_PROGRESS = false;
+
+export const STORAGE_KEYS = Object.freeze({
+    ROVER_SKIN: 'marsRoverSkin',
+    UNLOCKED_LEVELS: 'marsUnlockedLevels'
+});

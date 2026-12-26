@@ -1,0 +1,14 @@
+{
+  "name": "mars-perseverance-rover",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D pathfinding puzzle game: plan a rover route across Mars and compare it with classic search algorithms.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server@14 . -c-1 -o /index.html",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

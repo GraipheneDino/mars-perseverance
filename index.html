@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Plan a rover route across Mars and compare it with classic pathfinding algorithms.">
+    <title>Mars Perseverance Rover</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪐</text></svg>">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap">
+    <link rel="stylesheet" href="css/styles.css">
+
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+    <!-- Browsers block ES modules on file:// pages. Explain that instead of failing silently. -->
+    <script>
+        if (window.location.protocol === 'file:') {
+            document.addEventListener('DOMContentLoaded', () => {
+                document.body.textContent = 'This app must be opened through a local web server. Run "npm start" in the project folder.';
+            });
+        }
+    </script>
+
+    <div id="webgl-container"></div>
+
+    <div id="ui-layer">
+        <!-- Header & Navbar -->
+        <header class="glass-panel px-4 py-3 flex flex-col md:flex-row justify-between items-center interactive-ui border-b border-[#45a29e]/30 gap-3 md:gap-0">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl" aria-hidden="true">🪐</span>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold text-[#66fcf1] tracking-widest uppercase">Mars Perseverance Rover</h1>
+                    <p class="text-[10px] md:text-xs text-[#45a29e] font-semibold tracking-wider">ARES MISSION CONTROL</p>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex gap-4 md:gap-6 flex-wrap justify-center">
+                <button type="button" id="nav-missions" class="nav-btn active text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Mission Control</button>
+                <button type="button" id="nav-archives" class="nav-btn text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Data Archives</button>
+            </nav>
+
+            <div id="header-stats" class="hidden flex gap-2 md:gap-4 absolute right-4 top-3 md:relative md:right-0 md:top-0">
+                <div class="bg-[#0b0c10]/80 border border-[#45a29e]/50 px-3 py-1 rounded flex flex-col items-center">
+                    <span class="text-[9px] text-[#45a29e] uppercase tracking-widest">Battery Drain</span>
+                    <span id="player-cost" class="text-lg md:text-xl font-bold text-white leading-none">0</span>
+                </div>
+                <button type="button" id="btn-back-menu" class="cyber-btn px-3 py-1 rounded text-xs font-bold">Abort</button>
+            </div>
+        </header>
+
+        <!-- VIEW 1: Level Selection -->
+        <div id="view-level-select" class="flex-1 overflow-y-auto p-4 md:p-12 interactive-ui bg-[#0b0c10]/80 backdrop-blur-sm">
+            <div class="max-w-6xl mx-auto">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-8 mt-4 gap-4">
+                    <div class="text-center md:text-left">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-2 uppercase tracking-widest">Select Drop Zone</h2>
+                        <p class="text-[#45a29e] text-sm md:text-base max-w-xl">Map paths to the Comm Relay. Batteries (-10 cost) are optional. Science Cores (Blue) are mandatory.</p>
+                    </div>
+                    <div class="flex flex-col gap-2 w-full md:w-auto">
+                        <button type="button" id="btn-open-passkey" class="cyber-btn px-6 py-2 rounded font-bold text-sm">🔑 Access Terminal</button>
+                        <button type="button" id="btn-open-passcode-db" class="px-6 py-2 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded font-bold text-sm transition">📂 Passcode DB</button>
+                        <button type="button" id="btn-open-garage" class="px-6 py-2 border border-[#fce81a] text-[#fce81a] hover:bg-[#fce81a]/20 rounded font-bold text-sm transition">🚙 Rover Garage</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="level-grid"></div>
+
+                <div class="mt-10 text-center border-t border-[#45a29e]/30 pt-8 pb-12">
+                    <button type="button" id="btn-open-builder" class="cyber-btn px-8 py-3 rounded font-bold text-lg md:text-xl">🛠️ Architect Custom Sector</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: Algorithm Data Archives (Educational Page) -->
+        <div id="view-learning" class="hidden flex-1 overflow-y-auto p-4 md:p-12 interactive-ui bg-[#0b0c10]/95 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto">
+                <div class="mb-8 text-center mt-4">
+                    <h2 class="text-3xl md:text-4xl font-bold text-[#fce81a] mb-2 uppercase tracking-widest">Algorithm Data Archives</h2>
+                    <p class="text-[#45a29e] text-sm md:text-lg max-w-2xl mx-auto">Understand the mathematics behind the AI. Select an algorithm to view its behavior in the 2D simulator.</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <!-- Info Panel -->
+                    <div class="flex-1 glass-panel p-6 md:p-8 rounded-xl flex flex-col">
+                        <div class="flex flex-wrap gap-2 mb-6 border-b border-[#45a29e]/30 pb-6" id="learn-algo-selector">
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-white border border-[#66fcf1] rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/20 transition" data-algo="astar">A* Heuristic</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="dijkstra">Dijkstra</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="greedy">Greedy BFS</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="bfs">BFS</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="dfs">DFS</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="random">Random Walk</button>
+                        </div>
+
+                        <div id="learn-algo-info" class="flex-1"></div>
+                    </div>
+
+                    <!-- Visualizer Panel -->
+                    <div class="flex-1 glass-panel p-6 md:p-8 rounded-xl flex flex-col items-center justify-center">
+                        <div class="mb-4 flex gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#7a3b2e]"></div> Crust (1)</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#c86b24]"></div> Sand (5)</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#111111] border border-[#333]"></div> Boulder</div>
+                        </div>
+
+                        <div class="mb-4 w-full max-w-sm">
+                            <select id="learn-map-selector" aria-label="Simulation map" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded outline-none cursor-pointer text-sm font-bold uppercase tracking-widest transition hover:border-[#66fcf1]">
+                                <option value="0">Simulation 1: The Five Paths</option>
+                                <option value="1">Simulation 2: The Sand Trap</option>
+                                <option value="2">Simulation 3: The Bottleneck</option>
+                                <option value="3">Simulation 4: The Labyrinth</option>
+                                <option value="4">Simulation 5: The Open Plain</option>
+                            </select>
+                        </div>
+
+                        <div id="learn-grid" class="grid grid-cols-10 gap-0 border-2 border-[#45a29e]/50 touch-none select-none mx-auto w-max rounded shadow-[0_0_15px_rgba(102,252,241,0.1)]"></div>
+
+                        <!-- Performance Metrics for Simulator -->
+                        <div id="learn-stats" class="w-full max-w-sm flex gap-2 mt-6 opacity-0 transition-opacity duration-300">
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Comp. Time</div>
+                                <div id="learn-stat-time" class="text-sm font-bold text-[#66fcf1]">-- ms</div>
+                            </div>
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Peak Memory</div>
+                                <div id="learn-stat-mem" class="text-sm font-bold text-[#fce81a]">-- nodes</div>
+                            </div>
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Nodes Eval.</div>
+                                <div id="learn-stat-eval" class="text-sm font-bold text-[#ff3333]">--</div>
+                            </div>
+                        </div>
+
+                        <button type="button" id="btn-learn-simulate" class="cyber-btn mt-6 px-8 py-3 rounded font-bold text-lg w-full max-w-sm">Run Simulation</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: Custom Level Builder -->
+        <div id="view-builder" class="hidden flex-1 flex flex-col items-center justify-start overflow-y-auto p-4 interactive-ui bg-[#0b0c10]/95 backdrop-blur-md z-30 absolute inset-0">
+            <h2 class="text-3xl font-bold text-[#66fcf1] mb-2 uppercase tracking-widest mt-12 md:mt-0">Mission Architect</h2>
+            <p class="text-[#45a29e] text-sm mb-4 text-center max-w-lg">Limit: 1 Science Core (Mandatory), Max 3 Batteries (-10 Cost).</p>
+
+            <div class="flex flex-wrap justify-center gap-2 mb-6 bg-[#1f2833] p-2 rounded-lg border border-[#45a29e]/50" id="builder-tools">
+                <button type="button" class="builder-tool tool-active px-3 py-1 rounded text-xs font-bold bg-[#7a3b2e] text-white" data-tool="1">Crust (1)</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#4a2618] text-white" data-tool="3">Crater (3)</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#c86b24] text-white" data-tool="5">Sand (5)</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#111111] text-white border border-[#444]" data-tool="999">Boulder (Wall)</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#cccccc] text-black" data-tool="start">Rover</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#ff3333] text-white" data-tool="end">Flag</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#0088ff] text-white" data-tool="waypoint">Sci Core (W)</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#33ff33] text-black" data-tool="battery">Battery (B)</button>
+            </div>
+
+            <div id="builder-grid" class="shrink-0 grid grid-cols-10 gap-0 border-2 border-[#45a29e]/50 touch-none select-none mx-auto w-max rounded overflow-hidden shadow-[0_0_15px_rgba(102,252,241,0.1)]"></div>
+
+            <div class="flex gap-4 mt-8 mb-12 md:mb-0">
+                <button type="button" id="btn-close-builder" class="px-6 py-2 border border-red-500 text-red-400 hover:bg-red-900/30 rounded uppercase tracking-wider font-bold transition">Cancel</button>
+                <button type="button" id="btn-play-custom" class="cyber-btn px-6 py-2 rounded uppercase tracking-wider font-bold">Deploy Mission</button>
+            </div>
+        </div>
+
+        <!-- VIEW 4: Game HUD -->
+        <div id="view-game" class="hidden flex-1 relative flex flex-col md:flex-row p-4 pointer-events-none">
+
+            <div id="instruction-toast" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 glass-panel px-6 py-2 rounded-full text-sm font-bold text-white tracking-wider border border-[#66fcf1]/50 shadow-[0_0_15px_rgba(102,252,241,0.2)]">
+                DRAG ROVER TO DRAW • DRAG BACKGROUND TO ORBIT
+            </div>
+
+            <aside class="w-full md:w-72 glass-panel border border-[#45a29e]/30 rounded-lg p-4 flex flex-col gap-4 interactive-ui hud-sidebar self-start mt-2 md:mt-0 max-h-[40vh] md:max-h-[80vh]">
+                <div>
+                    <h2 id="current-level-title" class="text-lg md:text-xl font-bold text-white mb-1">Sector Name</h2>
+                    <p class="text-[11px] text-[#45a29e] uppercase tracking-widest">10x10 Surface Grid</p>
+                </div>
+
+                <div class="bg-[#0b0c10]/60 border border-[#1f2833] p-3 rounded">
+                    <ul class="space-y-2 text-xs md:text-sm font-semibold">
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#7a3b2e] border border-black shadow-[inset_0_0_4px_rgba(0,0,0,0.8)]"></div>
+                            <span>Smooth Crust (Cost: 1)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#4a2618] border border-black shadow-[inset_0_0_6px_rgba(0,0,0,0.9)]"></div>
+                            <span>Dusty Crater (Cost: 3)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#c86b24] border border-black shadow-[inset_0_0_4px_rgba(0,0,0,0.5)]"></div>
+                            <span class="text-[#d9772b]">Deep Sand (Cost: 5)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#111111] border border-[#333] shadow-[inset_0_0_4px_rgba(0,0,0,0.8)]"></div>
+                            <span class="text-red-400">Boulder (Impassable)</span>
+                        </li>
+                        <li class="flex items-center gap-3 mt-2 pt-2 border-t border-[#1f2833]">
+                            <div class="w-4 h-4 bg-[#0088ff] border border-[#66fcf1] shadow-[0_0_8px_rgba(102,252,241,0.6)]"></div>
+                            <span class="text-[#66fcf1]">Science Core (Mandatory)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#33ff33] border border-[#fce81a] shadow-[0_0_8px_rgba(51,255,51,0.6)]"></div>
+                            <span class="text-[#33ff33]">Battery (-10 Total Cost)</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div>
+                    <label for="algo-select" class="block text-[10px] text-[#45a29e] uppercase tracking-widest mb-1">AI Protocol</label>
+                    <select id="algo-select" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded outline-none cursor-pointer text-xs md:text-sm">
+                        <option value="astar">A* Heuristic (Optimal/Fast)</option>
+                        <option value="dijkstra">Dijkstra (Optimal/Heavy)</option>
+                        <option value="greedy">Greedy BFS (Fast/Reckless)</option>
+                        <option value="bfs">BFS (Steps Only)</option>
+                        <option value="dfs">DFS (Blind Run)</option>
+                        <option value="random">Random Walk (Malfunction)</option>
+                    </select>
+                </div>
+
+                <div class="mt-auto flex flex-col gap-2 pt-2 border-t border-[#1f2833]">
+                    <button type="button" id="btn-reset" class="w-full py-2 bg-red-900/40 hover:bg-red-900/80 border border-red-500/50 text-red-200 rounded uppercase tracking-wider text-[11px] font-bold transition">Clear Path</button>
+                    <button type="button" id="btn-evaluate" class="w-full py-2 cyber-btn rounded font-bold text-sm">Run Evaluation</button>
+                </div>
+            </aside>
+
+            <!-- Zoom Controls -->
+            <div class="absolute right-6 bottom-24 md:bottom-8 flex flex-col gap-3 z-20 interactive-ui">
+                <button type="button" id="btn-zoom-in" aria-label="Zoom in" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">+</button>
+                <button type="button" id="btn-zoom-out" aria-label="Zoom out" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">−</button>
+            </div>
+        </div>
+
+        <!-- VIEW 5: Rover Garage -->
+        <div id="view-garage" class="hidden flex-1 relative pointer-events-none">
+            <div class="absolute inset-0 flex items-center justify-center text-white/10 font-bold uppercase tracking-widest text-lg md:text-2xl -z-10 text-center pointer-events-none">
+                Drag to Rotate<br>Scroll to Zoom
+            </div>
+
+            <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none z-10 gap-4">
+                <div class="glass-panel p-4 rounded-lg pointer-events-auto w-full max-w-sm border-[#fce81a]/50">
+                    <h2 class="text-xl md:text-2xl font-bold text-[#fce81a] uppercase tracking-widest mb-1" id="garage-skin-name">Skin Name</h2>
+                    <p class="text-xs md:text-sm text-slate-300 mb-4 h-12" id="garage-skin-desc">Desc...</p>
+                    <button type="button" id="btn-equip-skin" class="cyber-btn w-full py-2 rounded text-sm font-bold transition">EQUIP LOADOUT</button>
+                </div>
+                <button type="button" id="btn-close-garage" class="glass-panel border-red-500 text-red-400 hover:bg-red-500/20 px-4 py-2 rounded text-xs md:text-sm font-bold uppercase tracking-wider pointer-events-auto transition">Exit Garage</button>
+            </div>
+
+            <div class="absolute bottom-4 left-4 right-4 flex gap-3 overflow-x-auto p-4 glass-panel rounded-lg pointer-events-auto z-10" id="garage-skin-carousel">
+               <!-- Filled by js/ui/garage.js -->
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <div id="passkey-modal" role="dialog" aria-modal="true" aria-labelledby="passkey-title" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#66fcf1]/50 rounded-xl max-w-sm w-full p-8">
+                <h2 id="passkey-title" class="text-2xl font-bold text-center text-white mb-4 uppercase tracking-widest">Security Terminal</h2>
+                <p class="text-center text-sm text-[#45a29e] mb-6">Enter the sector passkey to unlock restricted zones.</p>
+                <input type="text" id="passkey-input" aria-label="Sector passkey" autocomplete="off" class="w-full bg-[#0b0c10] border border-[#45a29e] text-white text-center text-xl p-3 rounded mb-6 uppercase tracking-widest outline-none focus:border-[#66fcf1] focus:shadow-[0_0_10px_rgba(102,252,241,0.3)]" placeholder="CODE">
+                <div class="flex gap-4">
+                    <button type="button" id="btn-cancel-passkey" class="flex-1 py-2 border border-red-500 text-red-400 rounded uppercase tracking-wider font-bold">Cancel</button>
+                    <button type="button" id="btn-submit-passkey" class="flex-1 py-2 cyber-btn rounded uppercase tracking-wider font-bold">Verify</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="passcode-db-modal" role="dialog" aria-modal="true" aria-labelledby="passcode-db-title" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#45a29e]/50 rounded-xl max-w-md w-full p-8 max-h-[80vh] flex flex-col">
+                <h2 id="passcode-db-title" class="text-2xl font-bold text-center text-white mb-2 uppercase tracking-widest">Passcode Database</h2>
+                <p class="text-center text-sm text-[#45a29e] mb-6">Classified sector access codes.</p>
+                <div id="passcode-list" class="overflow-y-auto flex-1 space-y-2 mb-6 pr-2"></div>
+                <button type="button" id="btn-close-passcode-db" class="w-full py-3 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded uppercase tracking-wider font-bold transition">Close Database</button>
+            </div>
+        </div>
+
+        <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#66fcf1]/50 rounded-xl max-w-sm md:max-w-md w-full p-6 md:p-8 transform scale-95 transition-transform duration-300" id="modal-content">
+                <h2 id="modal-title" class="text-2xl md:text-3xl font-bold text-center text-white mb-1 uppercase tracking-widest">Diagnostic Complete</h2>
+                <p class="text-center text-xs md:text-sm text-[#45a29e] mb-6 tracking-wider" id="modal-algo-name">Protocol: Dijkstra</p>
+
+                <div class="space-y-3 md:space-y-4">
+                    <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">AI Optimal Battery:</span>
+                        <span class="text-xl md:text-2xl font-bold text-[#fce81a]" id="modal-optimal">0</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">Rover Drain:</span>
+                        <span class="text-xl md:text-2xl font-bold text-[#66fcf1]" id="modal-player">0</span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Comp. Time</div>
+                            <div class="text-sm md:text-base font-bold text-[#66fcf1]" id="modal-stat-time">0 ms</div>
+                        </div>
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Peak Memory</div>
+                            <div class="text-sm md:text-base font-bold text-[#fce81a]" id="modal-stat-mem">0</div>
+                        </div>
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Nodes Eval.</div>
+                            <div class="text-sm md:text-base font-bold text-[#ff3333]" id="modal-stat-eval">0</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 md:mt-8">
+                        <div class="flex justify-between items-end mb-2">
+                            <span class="text-xs md:text-sm text-[#45a29e] uppercase tracking-widest">Efficiency</span>
+                            <span class="text-2xl md:text-3xl font-bold text-white" id="modal-score">0%</span>
+                        </div>
+                        <div class="w-full bg-[#0b0c10] rounded-full h-2 md:h-3 overflow-hidden border border-[#1f2833]">
+                            <div id="modal-progress" class="bg-gradient-to-r from-red-500 via-yellow-500 to-[#66fcf1] h-full transition-all duration-1000 w-0"></div>
+                        </div>
+                        <p id="modal-message" class="text-center text-xs md:text-sm font-semibold mt-4 h-8 flex items-center justify-center uppercase tracking-wider"></p>
+                    </div>
+                </div>
+
+                <div class="mt-6 md:mt-8 flex gap-3 md:gap-4">
+                    <button type="button" id="btn-retry" class="flex-1 py-2 md:py-3 border border-[#45a29e]/50 hover:bg-[#1f2833] text-white rounded font-bold uppercase tracking-wider transition text-xs md:text-sm">Retry</button>
+                    <button type="button" id="btn-next" class="flex-1 py-2 md:py-3 cyber-btn rounded font-bold uppercase tracking-wider text-xs md:text-sm">Next Sector</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="message-toast" role="status" class="absolute top-20 left-1/2 transform -translate-x-1/2 bg-red-900 border border-red-500 text-white text-xs md:text-sm uppercase tracking-widest px-4 md:px-6 py-2 md:py-3 rounded shadow-[0_0_15px_rgba(220,38,38,0.5)] transition-opacity duration-300 opacity-0 pointer-events-none z-50 text-center w-[90%] md:w-auto">
+        </div>
+    </div>
+
+    <template id="webgl-error-template">
+        <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#050505] text-[#ff3333] p-8 text-center z-0">
+            <span class="text-4xl mb-4" aria-hidden="true">⚠️</span>
+            <h2 class="text-xl font-bold uppercase tracking-widest mb-2">WebGL Context Error</h2>
+            <p class="text-sm text-slate-400 max-w-md">Your device or browser is blocking WebGL 3D rendering. The 3D simulation is disabled, but you can still access the 2D interfaces.</p>
+        </div>
+    </template>
+</body>
+</html>

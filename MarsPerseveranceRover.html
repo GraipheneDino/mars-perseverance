@@ -1,0 +1,2621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mars Perseverance Rover</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap');
+
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; touch-action: none; 
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #050505;
+            color: #c5c6c7;
+        }
+
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+            pointer-events: none; 
+            display: flex; flex-direction: column;
+        }
+
+        .interactive-ui { pointer-events: auto; }
+
+        .glass-panel {
+            background: rgba(11, 12, 16, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(69, 162, 158, 0.3);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        
+        .cyber-btn {
+            background: linear-gradient(45deg, #1f2833, #0b0c10);
+            border: 1px solid #45a29e; color: #66fcf1;
+            text-transform: uppercase; letter-spacing: 2px;
+            transition: all 0.2s ease;
+        }
+        .cyber-btn:hover {
+            background: rgba(69, 162, 158, 0.2);
+            box-shadow: 0 0 15px rgba(102, 252, 241, 0.4);
+        }
+        .cyber-btn:active { transform: scale(0.98); }
+
+        .level-card { transition: all 0.3s ease; }
+        .level-card:hover { transform: translateY(-5px); border-color: #66fcf1; box-shadow: 0 10px 20px rgba(102, 252, 241, 0.15); }
+        .locked-level { opacity: 0.5; filter: grayscale(1); cursor: pointer; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #45a29e; border-radius: 3px; }
+        
+        .hud-sidebar { max-height: calc(100vh - 80px); overflow-y: auto; }
+        
+        /* Builder Grid */
+        .builder-cell { width: 32px; height: 32px; cursor: crosshair; border: 1px solid rgba(102, 252, 241, 0.2); }
+        @media (min-width: 768px) { .builder-cell { width: 44px; height: 44px; } }
+        .tool-active { box-shadow: 0 0 10px #66fcf1; border-color: #66fcf1; }
+
+        /* Learning Grid */
+        .learn-cell { width: 30px; height: 30px; transition: all 0.2s ease; position: relative;}
+        @media (min-width: 768px) { .learn-cell { width: 40px; height: 40px; } }
+        .learn-crust { background-color: #7a3b2e; }
+        .learn-sand { background-color: #c86b24; }
+        .learn-boulder { background-color: #111111; border: 1px solid #333; }
+        .learn-visited::after { content: ''; position: absolute; inset: 2px; background-color: #45a29e; opacity: 0.6; }
+        .learn-path::after { content: ''; position: absolute; inset: 4px; background-color: #fce81a; box-shadow: 0 0 10px #fce81a; z-index: 10; border-radius: 2px;}
+        
+        .nav-btn.active { color: #ffffff; border-bottom: 2px solid #66fcf1; }
+    </style>
+</head>
+<body>
+
+    <div id="webgl-container"></div>
+
+    <div id="ui-layer">
+        <!-- Header & Navbar -->
+        <header class="glass-panel px-4 py-3 flex flex-col md:flex-row justify-between items-center interactive-ui border-b border-[#45a29e]/30 gap-3 md:gap-0">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl">🪐</span>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold text-[#66fcf1] tracking-widest uppercase">Mars Perseverance Rover</h1>
+                    <p class="text-[10px] md:text-xs text-[#45a29e] font-semibold tracking-wider">ARES MISSION CONTROL</p>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <nav class="flex gap-4 md:gap-6 flex-wrap justify-center">
+                <button id="nav-missions" class="nav-btn active text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Mission Control</button>
+                <button id="nav-archives" class="nav-btn text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Data Archives</button>
+            </nav>
+
+            <div id="header-stats" class="hidden flex gap-2 md:gap-4 absolute right-4 top-3 md:relative md:right-0 md:top-0">
+                <div class="bg-[#0b0c10]/80 border border-[#45a29e]/50 px-3 py-1 rounded flex flex-col items-center">
+                    <span class="text-[9px] text-[#45a29e] uppercase tracking-widest">Battery Drain</span>
+                    <span id="player-cost" class="text-lg md:text-xl font-bold text-white leading-none">0</span>
+                </div>
+                <button id="btn-back-menu" class="cyber-btn px-3 py-1 rounded text-xs font-bold">Abort</button>
+            </div>
+        </header>
+
+        <!-- VIEW 1: Level Selection -->
+        <div id="view-level-select" class="flex-1 overflow-y-auto p-4 md:p-12 interactive-ui bg-[#0b0c10]/80 backdrop-blur-sm">
+            <div class="max-w-6xl mx-auto">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-8 mt-4 gap-4">
+                    <div class="text-center md:text-left">
+                        <h2 class="text-3xl md:text-4xl font-bold text-white mb-2 uppercase tracking-widest">Select Drop Zone</h2>
+                        <p class="text-[#45a29e] text-sm md:text-base max-w-xl">Map paths to the Comm Relay. Batteries (-10 cost) are optional. Science Cores (Blue) are mandatory.</p>
+                    </div>
+                    <div class="flex flex-col gap-2 w-full md:w-auto">
+                        <button id="btn-open-passkey" class="cyber-btn px-6 py-2 rounded font-bold text-sm">🔑 Access Terminal</button>
+                        <button id="btn-open-passcode-db" class="px-6 py-2 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded font-bold text-sm transition">📂 Passcode DB</button>
+                        <button id="btn-open-garage" class="px-6 py-2 border border-[#fce81a] text-[#fce81a] hover:bg-[#fce81a]/20 rounded font-bold text-sm transition">🚙 Rover Garage</button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="level-grid"></div>
+                
+                <div class="mt-10 text-center border-t border-[#45a29e]/30 pt-8 pb-12">
+                    <button id="btn-open-builder" class="cyber-btn px-8 py-3 rounded font-bold text-lg md:text-xl">🛠️ Architect Custom Sector</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: Algorithm Data Archives (Educational Page) -->
+        <div id="view-learning" class="hidden flex-1 overflow-y-auto p-4 md:p-12 interactive-ui bg-[#0b0c10]/95 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto">
+                <div class="mb-8 text-center mt-4">
+                    <h2 class="text-3xl md:text-4xl font-bold text-[#fce81a] mb-2 uppercase tracking-widest">Algorithm Data Archives</h2>
+                    <p class="text-[#45a29e] text-sm md:text-lg max-w-2xl mx-auto">Understand the mathematics behind the AI. Select an algorithm to view its behavior in the 2D simulator.</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <!-- Info Panel -->
+                    <div class="flex-1 glass-panel p-6 md:p-8 rounded-xl flex flex-col">
+                        <div class="flex flex-wrap gap-2 mb-6 border-b border-[#45a29e]/30 pb-6" id="learn-algo-selector">
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-white border border-[#66fcf1] rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/20 transition" data-algo="astar">A* Heuristic</button>
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="dijkstra">Dijkstra</button>
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="greedy">Greedy BFS</button>
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="bfs">BFS</button>
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="dfs">DFS</button>
+                            <button class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="random">Random Walk</button>
+                        </div>
+                        
+                        <div id="learn-algo-info" class="flex-1"></div>
+                    </div>
+
+                    <!-- Visualizer Panel -->
+                    <div class="flex-1 glass-panel p-6 md:p-8 rounded-xl flex flex-col items-center justify-center">
+                        <div class="mb-4 flex gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#7a3b2e]"></div> Crust (1)</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#c86b24]"></div> Sand (5)</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#111111] border border-[#333]"></div> Boulder</div>
+                        </div>
+                        
+                        <div class="mb-4 w-full max-w-sm">
+                            <select id="learn-map-selector" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded outline-none cursor-pointer text-sm font-bold uppercase tracking-widest transition hover:border-[#66fcf1]">
+                                <option value="0">Simulation 1: The Five Paths</option>
+                                <option value="1">Simulation 2: The Sand Trap</option>
+                                <option value="2">Simulation 3: The Bottleneck</option>
+                                <option value="3">Simulation 4: The Labyrinth</option>
+                                <option value="4">Simulation 5: The Open Plain</option>
+                            </select>
+                        </div>
+
+                        <div id="learn-grid" class="grid grid-cols-10 gap-0 border-2 border-[#45a29e]/50 touch-none select-none mx-auto w-max rounded shadow-[0_0_15px_rgba(102,252,241,0.1)]"></div>
+                        
+                        <!-- Performance Metrics for Simulator -->
+                        <div id="learn-stats" class="w-full max-w-sm flex gap-2 mt-6 opacity-0 transition-opacity duration-300">
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Comp. Time</div>
+                                <div id="learn-stat-time" class="text-sm font-bold text-[#66fcf1]">-- ms</div>
+                            </div>
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Peak Memory</div>
+                                <div id="learn-stat-mem" class="text-sm font-bold text-[#fce81a]">-- nodes</div>
+                            </div>
+                            <div class="flex-1 bg-[#1f2833] border border-[#45a29e]/50 p-2 rounded text-center">
+                                <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Nodes Eval.</div>
+                                <div id="learn-stat-eval" class="text-sm font-bold text-[#ff3333]">--</div>
+                            </div>
+                        </div>
+
+                        <button id="btn-learn-simulate" class="cyber-btn mt-6 px-8 py-3 rounded font-bold text-lg w-full max-w-sm">Run Simulation</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: Custom Level Builder -->
+        <div id="view-builder" class="hidden flex-1 flex-col items-center justify-start md:justify-center overflow-y-auto p-4 interactive-ui bg-[#0b0c10]/95 backdrop-blur-md z-30 absolute inset-0">
+            <h2 class="text-3xl font-bold text-[#66fcf1] mb-2 uppercase tracking-widest mt-12 md:mt-0">Mission Architect</h2>
+            <p class="text-[#45a29e] text-sm mb-4 text-center max-w-lg">Limit: 1 Science Core (Mandatory), Max 3 Batteries (-10 Cost).</p>
+            
+            <div class="flex flex-wrap justify-center gap-2 mb-6 bg-[#1f2833] p-2 rounded-lg border border-[#45a29e]/50" id="builder-tools">
+                <button class="builder-tool tool-active px-3 py-1 rounded text-xs font-bold bg-[#7a3b2e] text-white" data-tool="1">Crust (1)</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#4a2618] text-white" data-tool="3">Crater (3)</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#c86b24] text-white" data-tool="5">Sand (5)</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#111111] text-white border border-[#444]" data-tool="999">Boulder (Wall)</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#cccccc] text-black" data-tool="start">Rover</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#ff3333] text-white" data-tool="end">Flag</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#0088ff] text-white" data-tool="waypoint">Sci Core (W)</button>
+                <button class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#33ff33] text-black" data-tool="battery">Battery (B)</button>
+            </div>
+
+            <div id="builder-grid" class="grid grid-cols-10 gap-0 border-2 border-[#45a29e]/50 touch-none select-none mx-auto w-max rounded overflow-hidden shadow-[0_0_15px_rgba(102,252,241,0.1)]"></div>
+            
+            <div class="flex gap-4 mt-8 mb-12 md:mb-0">
+                <button id="btn-close-builder" class="px-6 py-2 border border-red-500 text-red-400 hover:bg-red-900/30 rounded uppercase tracking-wider font-bold transition">Cancel</button>
+                <button id="btn-play-custom" class="cyber-btn px-6 py-2 rounded uppercase tracking-wider font-bold">Deploy Mission</button>
+            </div>
+        </div>
+
+        <!-- VIEW 4: Game HUD -->
+        <div id="view-game" class="hidden flex-1 relative flex flex-col md:flex-row p-4 pointer-events-none">
+            
+            <div id="instruction-toast" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 glass-panel px-6 py-2 rounded-full text-sm font-bold text-white tracking-wider border border-[#66fcf1]/50 shadow-[0_0_15px_rgba(102,252,241,0.2)]">
+                DRAG ROVER TO DRAW • DRAG BACKGROUND TO ORBIT
+            </div>
+
+            <aside class="w-full md:w-72 glass-panel border border-[#45a29e]/30 rounded-lg p-4 flex flex-col gap-4 interactive-ui hud-sidebar self-start mt-2 md:mt-0 max-h-[40vh] md:max-h-[80vh]">
+                <div>
+                    <h2 id="current-level-title" class="text-lg md:text-xl font-bold text-white mb-1">Sector Name</h2>
+                    <p class="text-[11px] text-[#45a29e] uppercase tracking-widest">10x10 Surface Grid</p>
+                </div>
+
+                <div class="bg-[#0b0c10]/60 border border-[#1f2833] p-3 rounded">
+                    <ul class="space-y-2 text-xs md:text-sm font-semibold">
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#7a3b2e] border border-black shadow-[inset_0_0_4px_rgba(0,0,0,0.8)]"></div>
+                            <span>Smooth Crust (Cost: 1)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#4a2618] border border-black shadow-[inset_0_0_6px_rgba(0,0,0,0.9)]"></div>
+                            <span>Dusty Crater (Cost: 3)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#c86b24] border border-black shadow-[inset_0_0_4px_rgba(0,0,0,0.5)]"></div>
+                            <span class="text-[#d9772b]">Deep Sand (Cost: 5)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#111111] border border-[#333] shadow-[inset_0_0_4px_rgba(0,0,0,0.8)]"></div>
+                            <span class="text-red-400">Boulder (Impassable)</span>
+                        </li>
+                        <li class="flex items-center gap-3 mt-2 pt-2 border-t border-[#1f2833]">
+                            <div class="w-4 h-4 bg-[#0088ff] border border-[#66fcf1] shadow-[0_0_8px_rgba(102,252,241,0.6)]"></div>
+                            <span class="text-[#66fcf1]">Science Core (Mandatory)</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-4 h-4 bg-[#33ff33] border border-[#fce81a] shadow-[0_0_8px_rgba(51,255,51,0.6)]"></div>
+                            <span class="text-[#33ff33]">Battery (-10 Total Cost)</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] text-[#45a29e] uppercase tracking-widest mb-1">AI Protocol</label>
+                    <select id="algo-select" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded outline-none cursor-pointer text-xs md:text-sm">
+                        <option value="astar">A* Heuristic (Optimal/Fast)</option>
+                        <option value="dijkstra">Dijkstra (Optimal/Heavy)</option>
+                        <option value="greedy">Greedy BFS (Fast/Reckless)</option>
+                        <option value="bfs">BFS (Steps Only)</option>
+                        <option value="dfs">DFS (Blind Run)</option>
+                        <option value="random">Random Walk (Malfunction)</option>
+                    </select>
+                </div>
+
+                <div class="mt-auto flex flex-col gap-2 pt-2 border-t border-[#1f2833]">
+                    <button id="btn-reset" class="w-full py-2 bg-red-900/40 hover:bg-red-900/80 border border-red-500/50 text-red-200 rounded uppercase tracking-wider text-[11px] font-bold transition">Clear Path</button>
+                    <button id="btn-evaluate" class="w-full py-2 cyber-btn rounded font-bold text-sm">Run Evaluation</button>
+                </div>
+            </aside>
+
+            <!-- Zoom Controls -->
+            <div class="absolute right-6 bottom-24 md:bottom-8 flex flex-col gap-3 z-20 interactive-ui">
+                <button id="btn-zoom-in" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">+</button>
+                <button id="btn-zoom-out" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">−</button>
+            </div>
+        </div>
+
+        <!-- VIEW 5: Rover Garage -->
+        <div id="view-garage" class="hidden flex-1 relative pointer-events-none">
+            <div class="absolute inset-0 flex items-center justify-center text-white/10 font-bold uppercase tracking-widest text-lg md:text-2xl -z-10 text-center pointer-events-none">
+                Drag to Rotate<br>Scroll to Zoom
+            </div>
+
+            <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none z-10 gap-4">
+                <div class="glass-panel p-4 rounded-lg pointer-events-auto w-full max-w-sm border-[#fce81a]/50">
+                    <h2 class="text-xl md:text-2xl font-bold text-[#fce81a] uppercase tracking-widest mb-1" id="garage-skin-name">Skin Name</h2>
+                    <p class="text-xs md:text-sm text-slate-300 mb-4 h-12" id="garage-skin-desc">Desc...</p>
+                    <button id="btn-equip-skin" class="cyber-btn w-full py-2 rounded text-sm font-bold transition">EQUIP LOADOUT</button>
+                </div>
+                <button id="btn-close-garage" class="glass-panel border-red-500 text-red-400 hover:bg-red-500/20 px-4 py-2 rounded text-xs md:text-sm font-bold uppercase tracking-wider pointer-events-auto transition">Exit Garage</button>
+            </div>
+
+            <div class="absolute bottom-4 left-4 right-4 flex gap-3 overflow-x-auto p-4 glass-panel rounded-lg pointer-events-auto z-10" id="garage-skin-carousel">
+               <!-- Injected via JS -->
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <div id="passkey-modal" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#66fcf1]/50 rounded-xl max-w-sm w-full p-8">
+                <h2 class="text-2xl font-bold text-center text-white mb-4 uppercase tracking-widest">Security Terminal</h2>
+                <p class="text-center text-sm text-[#45a29e] mb-6">Enter the sector passkey to unlock restricted zones.</p>
+                <input type="text" id="passkey-input" class="w-full bg-[#0b0c10] border border-[#45a29e] text-white text-center text-xl p-3 rounded mb-6 uppercase tracking-widest outline-none focus:border-[#66fcf1] focus:shadow-[0_0_10px_rgba(102,252,241,0.3)]" placeholder="CODE">
+                <div class="flex gap-4">
+                    <button id="btn-cancel-passkey" class="flex-1 py-2 border border-red-500 text-red-400 rounded uppercase tracking-wider font-bold">Cancel</button>
+                    <button id="btn-submit-passkey" class="flex-1 py-2 cyber-btn rounded uppercase tracking-wider font-bold">Verify</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="passcode-db-modal" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#45a29e]/50 rounded-xl max-w-md w-full p-8 max-h-[80vh] flex flex-col">
+                <h2 class="text-2xl font-bold text-center text-white mb-2 uppercase tracking-widest">Passcode Database</h2>
+                <p class="text-center text-sm text-[#45a29e] mb-6">Classified sector access codes.</p>
+                <div id="passcode-list" class="overflow-y-auto flex-1 space-y-2 mb-6 pr-2"></div>
+                <button id="btn-close-passcode-db" class="w-full py-3 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded uppercase tracking-wider font-bold transition">Close Database</button>
+            </div>
+        </div>
+
+        <div id="modal" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#66fcf1]/50 rounded-xl max-w-sm md:max-w-md w-full p-6 md:p-8 transform scale-95 transition-transform duration-300" id="modal-content">
+                <h2 class="text-2xl md:text-3xl font-bold text-center text-white mb-1 uppercase tracking-widest">Diagnostic Complete</h2>
+                <p class="text-center text-xs md:text-sm text-[#45a29e] mb-6 tracking-wider" id="modal-algo-name">Protocol: Dijkstra</p>
+                
+                <div class="space-y-3 md:space-y-4">
+                    <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">AI Optimal Battery:</span>
+                        <span class="text-xl md:text-2xl font-bold text-[#fce81a]" id="modal-optimal">0</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">Rover Drain:</span>
+                        <span class="text-xl md:text-2xl font-bold text-[#66fcf1]" id="modal-player">0</span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Comp. Time</div>
+                            <div class="text-sm md:text-base font-bold text-[#66fcf1]" id="modal-stat-time">0 ms</div>
+                        </div>
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Peak Memory</div>
+                            <div class="text-sm md:text-base font-bold text-[#fce81a]" id="modal-stat-mem">0</div>
+                        </div>
+                        <div class="flex-1 bg-[#0b0c10] border border-[#1f2833] p-2 rounded text-center">
+                            <div class="text-[9px] text-slate-400 uppercase tracking-widest mb-1">Nodes Eval.</div>
+                            <div class="text-sm md:text-base font-bold text-[#ff3333]" id="modal-stat-eval">0</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 md:mt-8">
+                        <div class="flex justify-between items-end mb-2">
+                            <span class="text-xs md:text-sm text-[#45a29e] uppercase tracking-widest">Efficiency</span>
+                            <span class="text-2xl md:text-3xl font-bold text-white" id="modal-score">0%</span>
+                        </div>
+                        <div class="w-full bg-[#0b0c10] rounded-full h-2 md:h-3 overflow-hidden border border-[#1f2833]">
+                            <div id="modal-progress" class="bg-gradient-to-r from-red-500 via-yellow-500 to-[#66fcf1] h-full transition-all duration-1000 w-0"></div>
+                        </div>
+                        <p id="modal-message" class="text-center text-xs md:text-sm font-semibold mt-4 h-8 flex items-center justify-center uppercase tracking-wider"></p>
+                    </div>
+                </div>
+
+                <div class="mt-6 md:mt-8 flex gap-3 md:gap-4">
+                    <button id="btn-retry" class="flex-1 py-2 md:py-3 border border-[#45a29e]/50 hover:bg-[#1f2833] text-white rounded font-bold uppercase tracking-wider transition text-xs md:text-sm">Retry</button>
+                    <button id="btn-next" class="flex-1 py-2 md:py-3 cyber-btn rounded font-bold uppercase tracking-wider text-xs md:text-sm">Next Sector</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="message-toast" class="absolute top-20 left-1/2 transform -translate-x-1/2 bg-red-900 border border-red-500 text-white text-xs md:text-sm uppercase tracking-widest px-4 md:px-6 py-2 md:py-3 rounded shadow-[0_0_15px_rgba(220,38,38,0.5)] transition-opacity duration-300 opacity-0 pointer-events-none z-50 text-center w-[90%] md:w-auto">
+            Message here
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // UI & NAVIGATION STATE
+        // ==========================================
+        const viewLevelSelect = document.getElementById('view-level-select');
+        const viewGame = document.getElementById('view-game');
+        const viewBuilder = document.getElementById('view-builder');
+        const viewLearning = document.getElementById('view-learning');
+        const viewGarage = document.getElementById('view-garage');
+        const headerStats = document.getElementById('header-stats');
+        
+        const navMissions = document.getElementById('nav-missions');
+        const navArchives = document.getElementById('nav-archives');
+
+        let inGarage = false;
+
+        function switchNav(activeNav) {
+            if (inGarage) closeGarage();
+
+            navMissions.classList.remove('text-white', 'border-[#66fcf1]');
+            navMissions.classList.add('text-[#45a29e]', 'border-transparent');
+            navArchives.classList.remove('text-white', 'border-[#66fcf1]');
+            navArchives.classList.add('text-[#45a29e]', 'border-transparent');
+            
+            if(activeNav === 'missions') {
+                navMissions.classList.remove('text-[#45a29e]', 'border-transparent');
+                navMissions.classList.add('text-white', 'border-[#66fcf1]');
+                viewLearning.classList.add('hidden');
+                viewGame.classList.add('hidden');
+                viewBuilder.classList.add('hidden');
+                viewGarage.classList.add('hidden');
+                headerStats.classList.add('hidden');
+                viewLevelSelect.classList.remove('hidden');
+                
+                unloadLevel();
+                renderLevelSelection();
+            } else {
+                navArchives.classList.remove('text-[#45a29e]', 'border-transparent');
+                navArchives.classList.add('text-white', 'border-[#66fcf1]');
+                viewLevelSelect.classList.add('hidden');
+                viewGame.classList.add('hidden');
+                viewBuilder.classList.add('hidden');
+                viewGarage.classList.add('hidden');
+                headerStats.classList.add('hidden');
+                viewLearning.classList.remove('hidden');
+                
+                unloadLevel();
+                initLearningGrid();
+            }
+        }
+
+        navMissions.addEventListener('click', () => switchNav('missions'));
+        navArchives.addEventListener('click', () => switchNav('archives'));
+
+        // ==========================================
+        // ROVER GARAGE & SKINS
+        // ==========================================
+        const ROVER_SKINS = [
+            { id: 0, name: "Vanguard (Standard)", desc: "Standard 6-wheel chassis. Reliable and balanced for all terrain." },
+            { id: 1, name: "Apollo Buggy", desc: "Sleek 4-wheel open frame with a golden chassis and parabolic dish." },
+            { id: 2, name: "Goliath Tank", desc: "Heavy continuous tracking belts. Completely unstoppable." },
+            { id: 3, name: "Zephyr Hover", desc: "Anti-gravity repulsors. Floats silently over the harsh crust." },
+            { id: 4, name: "Scrapper", desc: "Asymmetrical scavenged parts and heavy rust. Gets the job done." }
+        ];
+
+        let currentSkinIndex = parseInt(localStorage.getItem('marsRoverSkin')) || 0;
+        let previewSkinIndex = currentSkinIndex;
+        let garageRoverMesh = null;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        function openGarage() {
+            inGarage = true;
+            previewSkinIndex = currentSkinIndex;
+            viewLevelSelect.classList.add('hidden');
+            viewGarage.classList.remove('hidden');
+            
+            if (isWebGLSupported) {
+                unloadLevel();
+                spawnGarageRover();
+            }
+            renderGarageUI();
+        }
+
+        function closeGarage() {
+            inGarage = false;
+            if(garageRoverMesh) { scene.remove(garageRoverMesh); garageRoverMesh = null; }
+            viewGarage.classList.add('hidden');
+            viewLevelSelect.classList.remove('hidden');
+            
+            if (isWebGLSupported) {
+                updateCamera(); 
+            }
+            renderLevelSelection();
+        }
+
+        function spawnGarageRover() {
+            if(garageRoverMesh) scene.remove(garageRoverMesh);
+            
+            garageRoverMesh = createRoverModel(previewSkinIndex);
+            garageRoverMesh.scale.set(4, 4, 4);
+            garageRoverMesh.position.set(0, -0.85, 0); 
+            scene.add(garageRoverMesh);
+            
+            camR = 12;
+            camTheta = Math.PI / 4;
+            camPhi = Math.PI / 3;
+            updateCamera();
+        }
+
+        function renderGarageUI() {
+            const carousel = document.getElementById('garage-skin-carousel');
+            carousel.innerHTML = '';
+            ROVER_SKINS.forEach((skin) => {
+                const isEquipped = skin.id === currentSkinIndex;
+                const isSelected = skin.id === previewSkinIndex;
+                carousel.innerHTML += `
+                    <button onclick="previewSkin(${skin.id})" class="min-w-[120px] md:min-w-[150px] p-3 rounded border ${isSelected ? 'border-[#fce81a] bg-[#fce81a]/20' : 'border-[#1f2833] bg-[#0b0c10]'} flex flex-col items-center justify-between gap-2 transition shrink-0 h-24">
+                        <span class="font-bold text-xs md:text-sm text-white uppercase text-center">${skin.name}</span>
+                        ${isEquipped ? '<span class="text-[9px] bg-[#66fcf1] text-black px-2 py-0.5 rounded font-bold uppercase">Equipped</span>' : '<span class="text-[9px] opacity-0">Spacer</span>'}
+                    </button>
+                `;
+            });
+            
+            const skinData = ROVER_SKINS[previewSkinIndex];
+            document.getElementById('garage-skin-name').innerText = skinData.name;
+            document.getElementById('garage-skin-desc').innerText = skinData.desc;
+            
+            const equipBtn = document.getElementById('btn-equip-skin');
+            if (currentSkinIndex === previewSkinIndex) {
+                equipBtn.innerText = "EQUIPPED";
+                equipBtn.disabled = true;
+                equipBtn.classList.replace('cyber-btn', 'bg-[#1f2833]');
+                equipBtn.classList.add('text-slate-500');
+                equipBtn.classList.remove('border-[#fce81a]', 'text-[#fce81a]');
+            } else {
+                equipBtn.innerText = "EQUIP LOADOUT";
+                equipBtn.disabled = false;
+                equipBtn.classList.add('cyber-btn');
+                equipBtn.classList.remove('bg-[#1f2833]', 'text-slate-500');
+            }
+        }
+
+        window.previewSkin = function(id) {
+            previewSkinIndex = id;
+            renderGarageUI();
+            if (isWebGLSupported) spawnGarageRover();
+        };
+
+        document.getElementById('btn-equip-skin').addEventListener('click', () => {
+            currentSkinIndex = previewSkinIndex;
+            localStorage.setItem('marsRoverSkin', currentSkinIndex);
+            renderGarageUI();
+            
+            const equipBtn = document.getElementById('btn-equip-skin');
+            equipBtn.innerText = "LOADOUT SECURED";
+            equipBtn.classList.add('border-[#66fcf1]', 'text-[#66fcf1]');
+            setTimeout(renderGarageUI, 1000);
+        });
+
+        document.getElementById('btn-open-garage').addEventListener('click', openGarage);
+        document.getElementById('btn-close-garage').addEventListener('click', closeGarage);
+
+
+        // ==========================================
+        // GAME DATA & STATE
+        // ==========================================
+        const LEVELS = [
+            {
+                id: 1, title: "Sector 1: The Landing Site", desc: "Basic navigation. Avoid the dusty craters.",
+                passkey: "", unlocks: "CRATER",
+                grid: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 3, 3],
+                    [1, 1, 1, 5, 5, 1, 1, 1, 3, 1],
+                    [1, 1, 5, 5, 5, 1, 1, 1, 1, 1],
+                    [1, 1, 1, 5, 1, 1, 1, 1, 1, 1],
+                    [1, 1, 1, 1, 1, 1, 3, 3, 1, 1],
+                    [3, 3, 1, 1, 1, 1, 3, 5, 5, 1],
+                    [3, 1, 1, 3, 3, 1, 1, 5, 5, 1],
+                    [1, 1, 1, 3, 3, 1, 1, 1, 1, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 2, title: "Sector 2: Crater Valley", desc: "A massive impact zone blocks the direct route.",
+                passkey: "CRATER", unlocks: "BATTERY",
+                grid: [
+                    [1, 1, 3, 3, 3, 5, 5, 5, 5, 5],
+                    [1, 1, 3, 1, 1, 1, 1, 3, 3, 5],
+                    [1, 3, 3, 1, 5, 5, 1, 1, 3, 5],
+                    [1, 3, 1, 1, 5, 5, 5, 1, 3, 3],
+                    [1, 1, 1, 5, 5, 1, 5, 1, 1, 1],
+                    [5, 5, 1, 5, 1, 1, 5, 5, 5, 1],
+                    [5, 3, 1, 1, 1, 3, 3, 1, 5, 1],
+                    [5, 3, 3, 3, 3, 3, 1, 1, 1, 1],
+                    [5, 5, 5, 5, 1, 1, 1, 3, 3, 1],
+                    [5, 5, 5, 5, 1, 1, 1, 3, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 3, title: "Sector 3: The Dune Sea", desc: "Hazardous deep sand everywhere. Take a detour for the battery!",
+                passkey: "BATTERY", unlocks: "CORE",
+                batteries: [{r: 1, c: 8}],
+                grid: [
+                    [1, 3, 3, 5, 5, 5, 5, 5, 3, 3],
+                    [1, 1, 3, 3, 5, 1, 1, 5, 1, 3],
+                    [5, 1, 1, 3, 5, 1, 1, 1, 5, 3],
+                    [5, 5, 1, 1, 5, 5, 5, 1, 5, 3],
+                    [5, 5, 5, 1, 1, 1, 5, 1, 5, 1],
+                    [5, 5, 5, 5, 5, 1, 5, 1, 5, 1],
+                    [5, 1, 1, 1, 1, 1, 5, 1, 5, 1],
+                    [5, 1, 5, 5, 5, 5, 5, 1, 1, 1],
+                    [5, 1, 5, 1, 1, 1, 1, 1, 5, 5],
+                    [5, 1, 1, 1, 3, 3, 3, 1, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 4, title: "Sector 4: The Labyrinth", desc: "A maze of sand traps. You MUST collect the Science Core.",
+                passkey: "CORE", unlocks: "MONS",
+                waypoint: {r: 1, c: 8},
+                grid: [
+                    [1, 3, 5, 5, 5, 5, 5, 5, 5, 5],
+                    [1, 3, 3, 1, 1, 1, 1, 3, 1, 5],
+                    [5, 5, 3, 5, 5, 5, 5, 5, 1, 5],
+                    [5, 1, 1, 1, 1, 3, 1, 5, 1, 5],
+                    [5, 1, 5, 5, 5, 5, 1, 5, 1, 5],
+                    [5, 1, 5, 1, 1, 5, 1, 5, 1, 5],
+                    [5, 1, 5, 1, 3, 5, 1, 5, 1, 5],
+                    [5, 1, 5, 1, 1, 1, 1, 5, 3, 5],
+                    [5, 1, 5, 5, 5, 5, 5, 5, 3, 5],
+                    [5, 1, 1, 1, 1, 1, 1, 1, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 5, title: "Sector 5: Olympus Mons Ascent", desc: "A true puzzle. Requires hitting the core and utilizing batteries.",
+                passkey: "MONS", unlocks: "GORGE",
+                waypoint: {r: 7, c: 3}, batteries: [{r: 2, c: 1}, {r: 5, c: 7}],
+                grid: [
+                    [1, 3, 3, 5, 5, 5, 5, 5, 5, 5],
+                    [1, 1, 3, 5, 1, 1, 1, 1, 3, 5],
+                    [5, 1, 3, 3, 1, 5, 5, 1, 3, 5],
+                    [5, 1, 1, 5, 1, 5, 5, 1, 1, 5],
+                    [5, 5, 1, 5, 1, 5, 5, 5, 1, 5],
+                    [5, 1, 1, 1, 1, 5, 1, 1, 1, 5],
+                    [5, 1, 5, 5, 5, 5, 1, 5, 5, 5],
+                    [5, 1, 1, 1, 1, 3, 1, 1, 3, 5],
+                    [5, 5, 5, 5, 1, 3, 5, 1, 3, 1],
+                    [5, 5, 5, 5, 1, 1, 5, 1, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 6, title: "Sector 6: Winding Canyon", desc: "A tricky gorge with mixed terrain. Less obvious paths.",
+                passkey: "GORGE", unlocks: "PRIME",
+                grid: [
+                    [1, 1, 3, 3, 5, 5, 3, 3, 1, 1],
+                    [1, 3, 1, 1, 3, 5, 5, 3, 1, 1],
+                    [3, 5, 3, 1, 1, 3, 1, 1, 3, 3],
+                    [3, 5, 5, 3, 1, 1, 3, 1, 1, 5],
+                    [1, 3, 3, 5, 3, 1, 5, 3, 1, 5],
+                    [1, 1, 1, 3, 1, 1, 5, 3, 1, 3],
+                    [3, 1, 3, 1, 1, 3, 3, 1, 1, 3],
+                    [5, 3, 5, 3, 3, 5, 1, 1, 1, 1],
+                    [5, 1, 1, 1, 1, 1, 1, 3, 1, 1],
+                    [5, 3, 3, 3, 1, 1, 3, 3, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 7, title: "Sector 7: Ares Prime", desc: "The ultimate test of routing intuition.",
+                passkey: "PRIME", unlocks: "SANDBOX",
+                waypoint: {r: 8, c: 1}, batteries: [{r: 1, c: 3}, {r: 4, c: 7}, {r: 8, c: 8}],
+                grid: [
+                    [1, 3, 3, 3, 3, 3, 5, 3, 3, 5],
+                    [3, 1, 3, 1, 1, 3, 3, 5, 3, 5],
+                    [5, 3, 3, 3, 1, 3, 3, 1, 1, 5],
+                    [3, 1, 1, 1, 1, 3, 5, 1, 3, 3],
+                    [3, 1, 3, 3, 3, 3, 1, 1, 3, 5],
+                    [3, 1, 3, 1, 3, 3, 1, 3, 3, 3],
+                    [3, 3, 3, 1, 1, 3, 1, 3, 5, 5],
+                    [5, 3, 3, 3, 3, 3, 1, 3, 3, 3],
+                    [5, 5, 3, 3, 5, 3, 3, 3, 1, 1],
+                    [5, 5, 5, 5, 3, 3, 3, 3, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 8, title: "Sector 8: The Sandbox", desc: "A mix of heavy craters and deep sand. Optimize your turns.",
+                passkey: "SANDBOX", unlocks: "BRIDGES",
+                batteries: [{r: 2, c: 2}, {r: 7, c: 7}],
+                grid: [
+                    [1, 3, 5, 3, 3, 5, 3, 3, 3, 5],
+                    [3, 3, 3, 1, 1, 3, 3, 5, 3, 3],
+                    [3, 5, 1, 1, 1, 3, 5, 3, 3, 5],
+                    [1, 3, 1, 3, 1, 3, 3, 1, 3, 5],
+                    [1, 3, 1, 3, 1, 3, 3, 1, 5, 5],
+                    [1, 3, 1, 3, 3, 5, 3, 1, 3, 3],
+                    [1, 3, 1, 3, 3, 3, 3, 1, 3, 5],
+                    [5, 3, 3, 3, 5, 3, 3, 1, 3, 5],
+                    [5, 5, 3, 3, 3, 3, 3, 1, 3, 1],
+                    [5, 5, 5, 3, 3, 3, 3, 3, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 9, title: "Sector 9: The Twin Bridges", desc: "Multiple overlapping paths with hidden efficiencies.",
+                passkey: "BRIDGES", unlocks: "DEEPTREK",
+                waypoint: {r: 4, c: 5},
+                grid: [
+                    [1, 1, 3, 3, 3, 1, 1, 1, 3, 5],
+                    [3, 1, 3, 5, 3, 1, 3, 1, 3, 5],
+                    [5, 3, 3, 1, 1, 1, 5, 1, 3, 5],
+                    [5, 5, 3, 1, 3, 3, 3, 1, 3, 3],
+                    [3, 1, 1, 1, 1, 1, 3, 1, 3, 3],
+                    [3, 1, 3, 5, 3, 1, 3, 1, 1, 3],
+                    [3, 1, 3, 1, 1, 1, 3, 3, 1, 3],
+                    [5, 1, 3, 1, 3, 5, 3, 1, 1, 3],
+                    [5, 1, 1, 1, 3, 5, 3, 1, 1, 1],
+                    [5, 5, 3, 3, 3, 3, 3, 3, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 10, title: "Sector 10: Deep Trek", desc: "Unforgiving terrain requiring perfect routing.",
+                passkey: "DEEPTREK", unlocks: "BARRICADE",
+                batteries: [{r: 0, c: 9}, {r: 9, c: 0}],
+                grid: [
+                    [1, 3, 3, 3, 3, 3, 5, 3, 3, 1],
+                    [3, 1, 3, 1, 1, 3, 3, 5, 3, 5],
+                    [5, 3, 3, 3, 1, 3, 3, 1, 1, 5],
+                    [3, 1, 1, 1, 1, 3, 5, 1, 3, 3],
+                    [3, 1, 3, 3, 3, 3, 1, 1, 3, 5],
+                    [3, 1, 3, 1, 3, 3, 1, 3, 3, 3],
+                    [3, 3, 3, 1, 1, 3, 1, 3, 5, 5],
+                    [5, 3, 3, 3, 3, 3, 1, 3, 3, 3],
+                    [1, 5, 3, 3, 5, 3, 3, 3, 1, 1],
+                    [5, 5, 5, 5, 3, 3, 3, 3, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 11, title: "Sector 11: The Barricade", desc: "Impassable Boulders force creative routing.",
+                passkey: "BARRICADE", unlocks: "SPIRAL",
+                waypoint: {r: 8, c: 8},
+                grid: [
+                    [1, 1, 1, 999, 1, 1, 1, 5, 5, 5],
+                    [1, 3, 1, 999, 1, 3, 1, 999, 999, 5],
+                    [1, 3, 1, 999, 1, 3, 1, 999, 1, 1],
+                    [1, 3, 1, 999, 1, 3, 1, 999, 1, 3],
+                    [1, 1, 1, 1, 1, 3, 1, 999, 1, 1],
+                    [999, 999, 999, 999, 999, 3, 1, 999, 5, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 999, 5, 1],
+                    [1, 3, 3, 3, 3, 3, 3, 999, 1, 1],
+                    [1, 999, 999, 999, 999, 999, 999, 999, 1, 3],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 12, title: "Sector 12: The Spiral", desc: "Navigate the winding walls carefully.",
+                passkey: "SPIRAL", unlocks: "POWER",
+                batteries: [{r: 4, c: 4}],
+                grid: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 999, 999, 999, 999, 999, 999, 999, 999, 1],
+                    [1, 999, 1, 1, 1, 1, 1, 1, 999, 1],
+                    [1, 999, 1, 999, 999, 999, 999, 1, 999, 1],
+                    [1, 999, 1, 999, 1, 1, 999, 1, 999, 1],
+                    [1, 999, 1, 999, 1, 999, 999, 1, 999, 1],
+                    [1, 999, 1, 999, 1, 1, 1, 1, 999, 1],
+                    [1, 999, 1, 999, 999, 999, 999, 999, 999, 1],
+                    [1, 999, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] 
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 13, title: "Sector 13: Power Grid", desc: "Energy deposits scattered in deep sand.",
+                passkey: "POWER", unlocks: "GAUNTLET",
+                batteries: [{r: 2, c: 2}, {r: 2, c: 7}, {r: 7, c: 2}], waypoint: {r: 1, c: 5},
+                grid: [
+                    [1, 3, 5, 5, 5, 5, 5, 5, 3, 1],
+                    [3, 5, 1, 1, 5, 5, 1, 1, 5, 3],
+                    [5, 1, 1, 1, 5, 5, 1, 1, 1, 5],
+                    [5, 1, 1, 5, 5, 5, 5, 1, 1, 5],
+                    [5, 5, 5, 5, 999, 999, 5, 5, 5, 5],
+                    [5, 5, 5, 5, 999, 999, 5, 5, 5, 5],
+                    [5, 1, 1, 5, 5, 5, 5, 1, 1, 5],
+                    [5, 1, 1, 1, 5, 5, 1, 1, 1, 5],
+                    [3, 5, 1, 1, 5, 5, 1, 1, 5, 3],
+                    [1, 3, 5, 5, 5, 5, 5, 5, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 14, title: "Sector 14: The Gauntlet", desc: "A heavily restricted bottleneck.",
+                passkey: "GAUNTLET", unlocks: "JEZERO",
+                waypoint: {r: 4, c: 4},
+                grid: [
+                    [1, 999, 1, 1, 1, 1, 1, 999, 1, 1],
+                    [1, 999, 1, 999, 999, 999, 1, 999, 1, 999],
+                    [1, 1, 1, 1, 1, 999, 1, 1, 1, 1],
+                    [999, 999, 999, 999, 1, 999, 999, 999, 999, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 999, 999, 999, 999, 1, 999, 999, 999, 999],
+                    [1, 1, 1, 1, 999, 1, 1, 1, 1, 1],
+                    [999, 1, 999, 1, 999, 999, 999, 1, 999, 1],
+                    [1, 1, 999, 1, 1, 1, 1, 1, 999, 1],
+                    [1, 999, 1, 1, 999, 1, 999, 1, 1, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            },
+            {
+                id: 15, title: "Sector 15: Jezero Crater", desc: "The final frontier. Complex terrain and mandatory targets.",
+                passkey: "JEZERO", unlocks: "NONE",
+                waypoint: {r: 2, c: 6}, batteries: [{r: 8, c: 2}, {r: 6, c: 8}],
+                grid: [
+                    [1, 3, 5, 5, 5, 5, 5, 5, 3, 1],
+                    [3, 5, 3, 1, 999, 1, 3, 5, 3, 5],
+                    [5, 1, 1, 1, 999, 1, 1, 1, 5, 5],
+                    [5, 1, 999, 999, 999, 999, 999, 1, 5, 5],
+                    [5, 1, 1, 1, 1, 1, 999, 1, 1, 5],
+                    [5, 5, 1, 999, 999, 1, 999, 999, 1, 5],
+                    [5, 5, 1, 999, 3, 1, 1, 1, 1, 5],
+                    [5, 3, 1, 999, 3, 3, 1, 999, 1, 3],
+                    [3, 5, 1, 1, 1, 1, 1, 999, 3, 3],
+                    [1, 3, 5, 5, 5, 5, 5, 5, 3, 1]
+                ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
+            }
+        ];
+
+        let currentLevelData = null;
+        // let unlockedLevels = JSON.parse(localStorage.getItem('marsUnlockedLevels')) || [1]; 
+        let unlockedLevels = [1]; 
+        
+        function saveProgress() {
+            localStorage.setItem('marsUnlockedLevels', JSON.stringify(unlockedLevels));
+        }
+        
+        let playerPath = [];
+        let isDrawing = false;
+        let hasReachedEnd = false;
+        let stateEvaluated = false;
+
+        const levelGrid = document.getElementById('level-grid');
+        const playerCostEl = document.getElementById('player-cost');
+        const currentLevelTitleEl = document.getElementById('current-level-title');
+        const modal = document.getElementById('modal');
+        const toast = document.getElementById('message-toast');
+
+        // ==========================================
+        // THREE.JS ENGINE SETUP
+        // ==========================================
+        let scene, camera, renderer;
+        let gridMeshes = []; 
+        let playerPathMeshes = []; 
+        let algoPathMeshes = [];
+        let algoVisitedMeshes = []; 
+        let roverMesh, relayMesh;
+        let customObjects = []; 
+        let dustParticles = []; 
+        let isWebGLSupported = true; 
+
+        // Unified Camera Logic
+        let camR = window.innerWidth < 768 ? 22 : 16;
+        let camTheta = 0;
+        let camPhi = window.innerWidth < 768 ? 0.8 : 0.7;
+        let isOrbiting = false;
+        
+        const TILE_SIZE = 1;
+        const GRID_OFFSET = -4.5; 
+
+        let roverAnimState = { active: false, path: [], index: 0, progress: 0, callback: null };
+
+        const matCrust = new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.9, flatShading: true });
+        const matCrater = new THREE.MeshStandardMaterial({ color: 0x4a2618, roughness: 1.0, flatShading: true });
+        const matSand = new THREE.MeshStandardMaterial({ color: 0xc86b24, roughness: 0.7, flatShading: true });
+        const matBoulder = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 1.0, flatShading: true });
+        
+        const matPlayerPath = new THREE.MeshBasicMaterial({ color: 0x66fcf1, transparent: true, opacity: 0.7 });
+        const matAlgoPath = new THREE.MeshBasicMaterial({ color: 0xfce81a, transparent: true, opacity: 0.8 });
+        const matAlgoVisited = new THREE.MeshBasicMaterial({ color: 0x45a29e, transparent: true, opacity: 0.3, depthWrite: false });
+        const matDust = new THREE.MeshBasicMaterial({ color: 0xc86b24, transparent: true, opacity: 0.6 });
+
+        const matWaypoint = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x0088ff, transparent: true, opacity: 0.8 });
+        const matBattery = new THREE.MeshStandardMaterial({ color: 0x33ff33, emissive: 0x00aa00 });
+
+        function initThreeJS() {
+            const container = document.getElementById('webgl-container');
+            
+            try {
+                scene = new THREE.Scene();
+                // Enhanced Atmosphere Colors
+                const marsDustColor = 0xc26842;
+                scene.background = new THREE.Color(marsDustColor);
+                scene.fog = new THREE.FogExp2(marsDustColor, 0.012);
+
+                const aspect = window.innerWidth / window.innerHeight;
+                camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 200);
+                
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, failIfMajorPerformanceCaveat: false });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); 
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                container.appendChild(renderer.domElement);
+
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+                scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0xffddbb, 1.2);
+                dirLight.position.set(20, 30, -10);
+                dirLight.castShadow = true;
+                dirLight.shadow.camera.left = -15;
+                dirLight.shadow.camera.right = 15;
+                dirLight.shadow.camera.top = 15;
+                dirLight.shadow.camera.bottom = -15;
+                scene.add(dirLight);
+
+                buildEnvironment();
+                setupInteraction();
+                updateCamera(); // Initialize Spherical Camera
+                window.addEventListener('resize', onWindowResize);
+                animate();
+            } catch (error) {
+                console.error("WebGL Initialization failed:", error);
+                isWebGLSupported = false;
+                container.innerHTML = '<div class="absolute inset-0 flex flex-col items-center justify-center bg-[#050505] text-[#ff3333] p-8 text-center z-0"><span class="text-4xl mb-4">⚠️</span><h2 class="text-xl font-bold uppercase tracking-widest mb-2">WebGL Context Error</h2><p class="text-sm text-slate-400 max-w-md">Your device or browser is blocking WebGL 3D rendering. The 3D simulation is disabled, but you can still access the 2D interfaces.</p></div>';
+            }
+        }
+
+        function updateCamera() {
+            if (!camera || !isWebGLSupported) return;
+            camera.position.x = camR * Math.sin(camPhi) * Math.sin(camTheta);
+            camera.position.y = camR * Math.cos(camPhi);
+            camera.position.z = camR * Math.sin(camPhi) * Math.cos(camTheta);
+            camera.lookAt(0, 0, 0);
+        }
+
+        function buildEnvironment() {
+            if (!isWebGLSupported) return;
+            
+            // Distant flat ground
+            const geoGround = new THREE.PlaneGeometry(300, 300);
+            const matGround = new THREE.MeshStandardMaterial({ color: 0x5c2a1a, roughness: 1.0, flatShading: true });
+            const ground = new THREE.Mesh(geoGround, matGround);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -1.0; 
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Rolling Dunes
+            const geoDune = new THREE.SphereGeometry(1, 32, 16);
+            const matDune = new THREE.MeshStandardMaterial({ color: 0x8a3820, roughness: 1.0, flatShading: false });
+            for(let i=0; i<20; i++) {
+                const dune = new THREE.Mesh(geoDune, matDune);
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 40 + Math.random() * 60;
+                dune.position.set(Math.cos(angle)*radius, -1.5, Math.sin(angle)*radius);
+                dune.scale.set(15 + Math.random()*20, 3 + Math.random()*5, 15 + Math.random()*20);
+                dune.receiveShadow = true;
+                scene.add(dune);
+            }
+
+            // Craters scattered (Pushed out to radius 22+)
+            const geoCrater = new THREE.TorusGeometry(1, 0.15, 8, 16);
+            const matCraterEdge = new THREE.MeshStandardMaterial({ color: 0x4a2216, roughness: 1.0, flatShading: true });
+            for(let i = 0; i < 40; i++) {
+                const crater = new THREE.Mesh(geoCrater, matCraterEdge);
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 22 + Math.random() * 80;
+                crater.position.set(Math.cos(angle) * radius, -0.9, Math.sin(angle) * radius);
+                const scale = 2 + Math.random() * 5;
+                crater.scale.set(scale, scale, scale * (0.8 + Math.random()*0.4));
+                crater.rotation.x = -Math.PI / 2;
+                crater.rotation.z = Math.random() * Math.PI;
+                crater.receiveShadow = true;
+                scene.add(crater);
+            }
+
+            // Distant Mountains/Ridges (Pushed out to radius 35+)
+            const geoMountain = new THREE.ConeGeometry(1, 1, 5);
+            const matMountain = new THREE.MeshStandardMaterial({ color: 0x4a1e12, roughness: 1.0, flatShading: true });
+            for(let i = 0; i < 45; i++) {
+                const mnt = new THREE.Mesh(geoMountain, matMountain);
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 35 + Math.random() * 100;
+                mnt.position.x = Math.cos(angle) * radius;
+                mnt.position.z = Math.sin(angle) * radius;
+                const sx = 10 + Math.random() * 20;
+                const sy = 4 + Math.random() * 15;
+                const sz = 10 + Math.random() * 20;
+                mnt.scale.set(sx, sy, sz);
+                mnt.position.y = -1.0 + (sy / 2) - 1;
+                mnt.rotation.y = Math.random() * Math.PI;
+                mnt.castShadow = true;
+                mnt.receiveShadow = true;
+                scene.add(mnt);
+            }
+
+            // Standard scattered rocks (Pushed out to radius 18+)
+            const geoRock = new THREE.DodecahedronGeometry(1, 0); 
+            const matRock = new THREE.MeshStandardMaterial({ color: 0x3b1c14, roughness: 1.0, flatShading: true });
+            const matRock2 = new THREE.MeshStandardMaterial({ color: 0x5a2b1e, roughness: 1.0, flatShading: true });
+            
+            for(let i = 0; i < 150; i++) {
+                const rock = new THREE.Mesh(geoRock, Math.random() > 0.5 ? matRock : matRock2);
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 18 + Math.random() * 90; 
+                rock.position.x = Math.cos(angle) * radius;
+                rock.position.z = Math.sin(angle) * radius;
+                const scale = 0.5 + Math.random() * 3;
+                rock.scale.set(scale, scale * (0.6 + Math.random() * 0.8), scale);
+                rock.position.y = -1.0 + (rock.scale.y * 0.4); 
+                rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+                rock.castShadow = true;
+                rock.receiveShadow = true;
+                scene.add(rock);
+            }
+        }
+
+        function onWindowResize() {
+            if (!isWebGLSupported) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function createRoverModel(skinIndex = currentSkinIndex) {
+            const roverGroup = new THREE.Group();
+            const matBody = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.6 });
+            const matDark = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+            const matTire = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+            const matGold = new THREE.MeshStandardMaterial({ color: 0xffaa00, metalness: 0.8, roughness: 0.2 });
+            const matBlueGlow = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00aaff });
+
+            if (skinIndex === 1) {
+                // Buggy
+                const geoBody = new THREE.BoxGeometry(0.4, 0.15, 0.6);
+                const body = new THREE.Mesh(geoBody, matGold);
+                body.position.y = 0.2;
+                body.castShadow = true;
+                roverGroup.add(body);
+                
+                const geoWheel = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16);
+                geoWheel.rotateZ(Math.PI/2);
+                const wPos = [[-0.25, 0.15, 0.25], [0.25, 0.15, 0.25], [-0.25, 0.15, -0.25], [0.25, 0.15, -0.25]];
+                wPos.forEach(p => {
+                    const w = new THREE.Mesh(geoWheel, matTire);
+                    w.position.set(...p);
+                    w.castShadow = true;
+                    roverGroup.add(w);
+                });
+                
+                const geoDish = new THREE.CylinderGeometry(0.15, 0.05, 0.05, 12);
+                const dish = new THREE.Mesh(geoDish, matBody);
+                dish.position.set(0, 0.4, -0.15);
+                dish.rotation.x = Math.PI / 4;
+                roverGroup.add(dish);
+                
+                // Roll Cage bars
+                const geoBar = new THREE.CylinderGeometry(0.01, 0.01, 0.4);
+                const bar1 = new THREE.Mesh(geoBar, matDark); bar1.position.set(-0.15, 0.35, 0.1); roverGroup.add(bar1);
+                const bar2 = new THREE.Mesh(geoBar, matDark); bar2.position.set(0.15, 0.35, 0.1); roverGroup.add(bar2);
+
+            } else if (skinIndex === 2) {
+                // Tank
+                const geoBody = new THREE.BoxGeometry(0.5, 0.3, 0.6);
+                const body = new THREE.Mesh(geoBody, matDark);
+                body.position.y = 0.25;
+                body.castShadow = true;
+                roverGroup.add(body);
+                
+                const geoTrack = new THREE.BoxGeometry(0.15, 0.2, 0.8);
+                const t1 = new THREE.Mesh(geoTrack, matTire); t1.position.set(-0.3, 0.1, 0); t1.castShadow = true; roverGroup.add(t1);
+                const t2 = new THREE.Mesh(geoTrack, matTire); t2.position.set(0.3, 0.1, 0); t2.castShadow = true; roverGroup.add(t2);
+                
+                const geoTurret = new THREE.BoxGeometry(0.2, 0.1, 0.3);
+                const turret = new THREE.Mesh(geoTurret, matBody);
+                turret.position.set(0, 0.45, 0.1);
+                roverGroup.add(turret);
+                
+            } else if (skinIndex === 3) {
+                // Hover
+                const hoverParts = new THREE.Group();
+                const geoBody = new THREE.CylinderGeometry(0.35, 0.3, 0.2, 16);
+                const body = new THREE.Mesh(geoBody, matBody);
+                body.position.y = 0.4;
+                body.castShadow = true;
+                hoverParts.add(body);
+                
+                const geoGlow = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 16);
+                const glow = new THREE.Mesh(geoGlow, matBlueGlow);
+                glow.position.y = 0.25;
+                hoverParts.add(glow);
+
+                roverGroup.add(hoverParts);
+                roverGroup.userData.isHover = true; 
+
+            } else if (skinIndex === 4) {
+                // Scrapper
+                const matRust = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 1.0 });
+                const geoBody = new THREE.BoxGeometry(0.4, 0.2, 0.5);
+                const body = new THREE.Mesh(geoBody, matRust);
+                body.position.y = 0.2;
+                body.castShadow = true;
+                roverGroup.add(body);
+                
+                const geoWheel = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 8);
+                geoWheel.rotateZ(Math.PI/2);
+                const wPos = [[-0.25, 0.12, 0.2], [0.25, 0.12, 0.2], [-0.25, 0.12, -0.2], [0.25, 0.12, -0.2]];
+                wPos.forEach(p => {
+                    const w = new THREE.Mesh(geoWheel, matTire);
+                    w.position.set(...p);
+                    w.castShadow = true;
+                    roverGroup.add(w);
+                });
+                
+                const geoPanel = new THREE.PlaneGeometry(0.5, 0.3);
+                const panel = new THREE.Mesh(geoPanel, new THREE.MeshStandardMaterial({ color: 0x334455, side: THREE.DoubleSide }));
+                panel.position.set(0.1, 0.5, 0);
+                panel.rotation.set(Math.PI/3, Math.PI/6, 0);
+                roverGroup.add(panel);
+                
+            } else {
+                // Standard
+                const geoBody = new THREE.BoxGeometry(0.5, 0.25, 0.7);
+                const body = new THREE.Mesh(geoBody, matBody);
+                body.position.y = 0.25;
+                body.castShadow = true;
+                roverGroup.add(body);
+
+                const geoWheel = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 16);
+                geoWheel.rotateZ(Math.PI / 2);
+                const wheelPositions = [
+                    [-0.32, 0.12, 0.25], [0.32, 0.12, 0.25],   
+                    [-0.32, 0.12, 0],    [0.32, 0.12, 0],      
+                    [-0.32, 0.12, -0.25],[0.32, 0.12, -0.25]   
+                ];
+                wheelPositions.forEach(pos => {
+                    const wheel = new THREE.Mesh(geoWheel, matTire);
+                    wheel.position.set(...pos);
+                    wheel.castShadow = true;
+                    roverGroup.add(wheel);
+                });
+
+                const matMast = new THREE.MeshStandardMaterial({ color: 0x888888 });
+                const geoMast = new THREE.CylinderGeometry(0.02, 0.02, 0.4);
+                const mast = new THREE.Mesh(geoMast, matMast);
+                mast.position.set(0, 0.5, 0.25);
+                roverGroup.add(mast);
+                
+                const geoHead = new THREE.BoxGeometry(0.15, 0.1, 0.1);
+                const head = new THREE.Mesh(geoHead, matBody);
+                head.position.set(0, 0.7, 0.25);
+                roverGroup.add(head);
+
+                const matPanel = new THREE.MeshStandardMaterial({ color: 0x1a3c5a, roughness: 0.2, metalness: 0.8 });
+                const geoPanel = new THREE.BoxGeometry(0.45, 0.02, 0.45);
+                const panel = new THREE.Mesh(geoPanel, matPanel);
+                panel.position.set(0, 0.38, -0.05);
+                roverGroup.add(panel);
+            }
+
+            return roverGroup;
+        }
+
+        function spawnDust(x, z) {
+            if (!isWebGLSupported) return;
+            const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+            const mesh = new THREE.Mesh(geo, matDust.clone()); 
+            mesh.position.set(x + (Math.random()-0.5)*0.4, 0.2, z + (Math.random()-0.5)*0.4);
+            scene.add(mesh);
+            dustParticles.push({mesh: mesh, life: 1.0});
+        }
+
+        function getTerrainHeight(cost) {
+            if (cost === 3) return -0.15;
+            if (cost === 5) return 0.15;
+            if (cost === 999) return 0.5; 
+            return 0; 
+        }
+
+        function build3DLevel(levelData) {
+            if (!isWebGLSupported) return;
+            gridMeshes.forEach(m => scene.remove(m));
+            customObjects.forEach(m => scene.remove(m));
+            gridMeshes = [];
+            customObjects = [];
+            clearPathVisuals();
+            if(roverMesh) scene.remove(roverMesh);
+            if(relayMesh) scene.remove(relayMesh);
+
+            roverAnimState.active = false;
+
+            const grid = levelData.grid;
+            const geoBox = new THREE.BoxGeometry(TILE_SIZE * 0.95, 2.5, TILE_SIZE * 0.95);
+            geoBox.translate(0, -0.75, 0); // Top remains unchanged, base extends deeper to touch the ground
+            const geoBoulder = new THREE.DodecahedronGeometry(0.48);
+
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const cost = grid[r][c];
+                    
+                    if (cost === 999) {
+                        const pedestal = new THREE.Mesh(geoBox, matCrust);
+                        pedestal.position.set(c + GRID_OFFSET, getTerrainHeight(1), r + GRID_OFFSET);
+                        pedestal.receiveShadow = true;
+                        pedestal.castShadow = true;
+                        pedestal.userData = { r: r, c: c, cost: cost };
+                        scene.add(pedestal);
+                        gridMeshes.push(pedestal);
+
+                        const mesh = new THREE.Mesh(geoBoulder, matBoulder);
+                        mesh.position.set(c + GRID_OFFSET, getTerrainHeight(999), r + GRID_OFFSET);
+                        mesh.rotation.set(Math.random(), Math.random(), Math.random());
+                        mesh.scale.set(1, 1.5, 1);
+                        mesh.receiveShadow = true;
+                        mesh.castShadow = true;
+                        mesh.userData = { r: r, c: c, cost: cost };
+                        scene.add(mesh);
+                        gridMeshes.push(mesh);
+                    } else {
+                        let mat = matCrust;
+                        let heightOffset = getTerrainHeight(cost);
+
+                        if (cost === 3) mat = matCrater;
+                        else if (cost === 5) mat = matSand;
+
+                        const mesh = new THREE.Mesh(geoBox, mat);
+                        mesh.position.set(c + GRID_OFFSET, heightOffset, r + GRID_OFFSET);
+                        mesh.receiveShadow = true;
+                        mesh.castShadow = true;
+                        mesh.userData = { r: r, c: c, cost: cost };
+                        scene.add(mesh);
+                        gridMeshes.push(mesh);
+                    }
+                }
+            }
+
+            if (levelData.waypoint) {
+                const geoWay = new THREE.OctahedronGeometry(0.3);
+                const wayMesh = new THREE.Mesh(geoWay, matWaypoint);
+                const h = getTerrainHeight(grid[levelData.waypoint.r][levelData.waypoint.c]);
+                wayMesh.position.set(levelData.waypoint.c + GRID_OFFSET, h + 0.6, levelData.waypoint.r + GRID_OFFSET);
+                scene.add(wayMesh);
+                customObjects.push(wayMesh);
+            }
+
+            if (levelData.batteries) {
+                const geoBat = new THREE.BoxGeometry(0.4, 0.1, 0.4);
+                levelData.batteries.forEach(b => {
+                    const batMesh = new THREE.Mesh(geoBat, matBattery);
+                    const h = getTerrainHeight(grid[b.r][b.c]);
+                    batMesh.position.set(b.c + GRID_OFFSET, h + 0.55, b.r + GRID_OFFSET);
+                    scene.add(batMesh);
+                    customObjects.push(batMesh);
+                });
+            }
+
+            roverMesh = createRoverModel();
+            const startCost = grid[levelData.start.r][levelData.start.c];
+            let startY = getTerrainHeight(startCost) + 0.5;
+            roverMesh.position.set(levelData.start.c + GRID_OFFSET, startY, levelData.start.r + GRID_OFFSET);
+            roverMesh.rotation.y = Math.PI / 4; 
+            scene.add(roverMesh);
+
+            const flagGroup = new THREE.Group();
+            const geoPole = new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8);
+            const matPole = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 });
+            const pole = new THREE.Mesh(geoPole, matPole);
+            pole.position.y = 0.75;
+            pole.castShadow = true;
+            flagGroup.add(pole);
+
+            const geoFabric = new THREE.PlaneGeometry(0.5, 0.35);
+            geoFabric.translate(0.25, 0, 0); 
+            const matFabric = new THREE.MeshStandardMaterial({ color: 0xff3333, side: THREE.DoubleSide });
+            const fabric = new THREE.Mesh(geoFabric, matFabric);
+            fabric.position.set(0, 1.3, 0);
+            fabric.castShadow = true;
+            flagGroup.add(fabric);
+
+            relayMesh = flagGroup;
+            const endCost = grid[levelData.end.r][levelData.end.c];
+            relayMesh.position.set(levelData.end.c + GRID_OFFSET, getTerrainHeight(endCost), levelData.end.r + GRID_OFFSET);
+            scene.add(relayMesh);
+        }
+
+        function unloadLevel() {
+            if (!isWebGLSupported || !scene) return;
+            gridMeshes.forEach(m => scene.remove(m));
+            customObjects.forEach(m => scene.remove(m));
+            gridMeshes = [];
+            customObjects = [];
+            clearPathVisuals();
+            if(roverMesh) scene.remove(roverMesh);
+            if(relayMesh) scene.remove(relayMesh);
+            roverMesh = null;
+            relayMesh = null;
+        }
+
+        function clearPathVisuals() {
+            if (!isWebGLSupported) return;
+            playerPathMeshes.forEach(m => scene.remove(m));
+            algoPathMeshes.forEach(m => scene.remove(m));
+            algoVisitedMeshes.forEach(m => scene.remove(m));
+            playerPathMeshes = [];
+            algoPathMeshes = [];
+            algoVisitedMeshes = [];
+        }
+
+        // ==========================================
+        // RAYCASTING & INTERACTION
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let lastTouchDist = null;
+
+        function setupInteraction() {
+            if (!isWebGLSupported) return;
+            const canvas = renderer.domElement;
+            canvas.addEventListener('pointerdown', onPointerDown);
+            canvas.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+            
+            canvas.addEventListener('wheel', (e) => {
+                if (document.getElementById('view-game').classList.contains('hidden') && !inGarage) return;
+                e.preventDefault();
+                zoomCamera(e.deltaY * 0.015);
+            }, { passive: false });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    isOrbiting = false;
+                    isDrawing = false;
+                    lastTouchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                } else if (e.touches.length === 1 && !isDrawing) {
+                    isOrbiting = true;
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, {passive: false});
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (isOrbiting && e.touches.length === 1) {
+                    e.preventDefault();
+                    const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                    const deltaY = e.touches[0].clientY - previousMousePosition.y;
+                    
+                    camTheta -= deltaX * 0.005;
+                    camPhi -= deltaY * 0.005;
+                    
+                    camPhi = Math.max(0.1, Math.min(camPhi, Math.PI / 2.1));
+                    
+                    updateCamera();
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    return;
+                }
+                if (e.touches.length === 2 && lastTouchDist) {
+                    e.preventDefault();
+                    const currentDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    zoomCamera((lastTouchDist - currentDist) * 0.05);
+                    lastTouchDist = currentDist;
+                }
+            }, {passive: false});
+
+            canvas.addEventListener('touchend', (e) => { 
+                if (e.touches.length < 2) {
+                    lastTouchDist = null; 
+                    isOrbiting = false;
+                }
+            });
+        }
+
+        // Unified Spherical Zoom
+        function zoomCamera(delta) {
+            if (!isWebGLSupported) return;
+            camR += delta;
+            camR = Math.max(5, Math.min(camR, 50)); 
+            updateCamera();
+        }
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => zoomCamera(-3));
+        document.getElementById('btn-zoom-out').addEventListener('click', () => zoomCamera(3));
+
+        function getIntersectedTile(e) {
+            if (!isWebGLSupported || inGarage) return null;
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            
+            // Handle touch events
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else if (e.changedTouches && e.changedTouches.length > 0) {
+                 clientX = e.changedTouches[0].clientX;
+                 clientY = e.changedTouches[0].clientY;
+            }
+
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(gridMeshes);
+            if (intersects.length > 0) {
+                return intersects[0].object.userData; 
+            }
+            return null;
+        }
+
+        function onPointerDown(e) {
+            if (!isWebGLSupported) return;
+            
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            const tile = getIntersectedTile(e);
+
+            if (tile && !inGarage && !stateEvaluated && !hasReachedEnd && currentLevelData) {
+                const startNode = currentLevelData.start;
+                if (tile.r === startNode.r && tile.c === startNode.c) {
+                    resetGameState();
+                    isDrawing = true;
+                    addNodeToPath(tile.r, tile.c, tile.cost);
+                    return;
+                } else if (playerPath.length === 0) {
+                    showToast("Draw starting from the Rover.");
+                }
+            }
+
+            // Orbit Background or Garage Rover
+            if (!stateEvaluated && !isDrawing) {
+                isOrbiting = true;
+                previousMousePosition = { x: clientX, y: clientY };
+            }
+        }
+
+        function onPointerMove(e) {
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            if (isOrbiting) {
+                const deltaX = clientX - previousMousePosition.x;
+                const deltaY = clientY - previousMousePosition.y;
+                
+                camTheta -= deltaX * 0.005;
+                camPhi -= deltaY * 0.005;
+                
+                camPhi = Math.max(0.1, Math.min(camPhi, Math.PI / 2.1));
+                
+                updateCamera();
+                previousMousePosition = { x: clientX, y: clientY };
+                return;
+            }
+
+            if (!isDrawing || stateEvaluated || hasReachedEnd || !isWebGLSupported || inGarage) return;
+            
+            const tile = getIntersectedTile(e);
+            if (!tile) return;
+            
+            if (tile.cost === 999) return; 
+
+            const lastNode = playerPath[playerPath.length - 1];
+            const isAdjacent = Math.abs(lastNode.r - tile.r) + Math.abs(lastNode.c - tile.c) === 1;
+            const isVisited = playerPath.some(n => n.r === tile.r && n.c === tile.c);
+
+            if (isAdjacent) {
+                if (playerPath.length >= 2 && tile.r === playerPath[playerPath.length - 2].r && tile.c === playerPath[playerPath.length - 2].c) {
+                    playerPath.pop();
+                    const marker = playerPathMeshes.pop();
+                    if (marker) scene.remove(marker);
+                    updatePlayerCostUI();
+                } else if (!isVisited) {
+                    addNodeToPath(tile.r, tile.c, tile.cost);
+                }
+            }
+        }
+
+        function onPointerUp() {
+            if (isOrbiting) {
+                isOrbiting = false;
+                return;
+            }
+
+            if (isDrawing && !hasReachedEnd) {
+                isDrawing = false;
+                showToast("Path incomplete. Reach the Relay.");
+                setTimeout(resetGameState, 1000);
+            }
+        }
+
+        function addNodeToPath(r, c, cost) {
+            let isWaypoint = currentLevelData.waypoint && currentLevelData.waypoint.r === r && currentLevelData.waypoint.c === c;
+            let isBattery = currentLevelData.batteries && currentLevelData.batteries.some(b => b.r === r && b.c === c);
+            
+            playerPath.push({r, c, cost, isWaypoint, isBattery});
+            
+            if (isWebGLSupported) {
+                const geoMarker = new THREE.PlaneGeometry(0.6, 0.6);
+                geoMarker.rotateX(-Math.PI / 2);
+                const marker = new THREE.Mesh(geoMarker, matPlayerPath);
+                
+                let h = getTerrainHeight(cost) + 0.51;
+                
+                marker.position.set(c + GRID_OFFSET, h, r + GRID_OFFSET);
+                scene.add(marker);
+                playerPathMeshes.push(marker);
+            }
+
+            updatePlayerCostUI();
+
+            const endNode = currentLevelData.end;
+            if (r === endNode.r && c === endNode.c) {
+                if (currentLevelData.waypoint && !playerPath.some(p => p.isWaypoint)) {
+                    isDrawing = false;
+                    showToast("ERROR: Science Core not collected!");
+                    setTimeout(resetGameState, 1500);
+                    return;
+                }
+
+                isDrawing = false;
+                hasReachedEnd = true;
+                playerCostEl.classList.add('text-[#66fcf1]');
+                const toast = document.getElementById('instruction-toast');
+                if(toast) toast.style.display = 'none';
+            }
+        }
+
+        function updatePlayerCostUI() {
+            let totalCost = 0;
+            let bats = 0;
+            for(let i = 1; i < playerPath.length; i++) {
+                totalCost += playerPath[i].cost;
+                if(playerPath[i].isBattery) bats++;
+            }
+            totalCost -= (bats * 10);
+            playerCostEl.innerText = totalCost;
+        }
+
+        // ==========================================
+        // GAME LOGIC & EVALUATION
+        // ==========================================
+        function resetGameState() {
+            playerPath = [];
+            isDrawing = false;
+            hasReachedEnd = false;
+            stateEvaluated = false;
+            roverAnimState.active = false;
+            playerCostEl.innerText = "0";
+            playerCostEl.classList.remove('text-[#66fcf1]');
+            
+            const btnEvaluate = document.getElementById('btn-evaluate');
+            btnEvaluate.disabled = false;
+            btnEvaluate.innerText = "Run Evaluation";
+            
+            if (currentLevelData && roverMesh && isWebGLSupported) {
+                const startCost = currentLevelData.grid[currentLevelData.start.r][currentLevelData.start.c];
+                roverMesh.position.set(currentLevelData.start.c + GRID_OFFSET, getTerrainHeight(startCost) + 0.5, currentLevelData.start.r + GRID_OFFSET);
+                roverMesh.rotation.y = Math.PI / 4;
+            }
+
+            const toast = document.getElementById('instruction-toast');
+            if(toast) toast.style.display = 'block';
+            
+            clearPathVisuals();
+        }
+
+        function showToast(msg) {
+            toast.innerText = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        function renderLevelSelection() {
+            levelGrid.innerHTML = '';
+            LEVELS.forEach(level => {
+                const isUnlocked = unlockedLevels.includes(level.id);
+                const card = document.createElement('div');
+                card.className = `glass-panel rounded-lg p-5 flex flex-col h-full ${isUnlocked ? 'level-card cursor-pointer interactive-ui' : 'locked-level'}`;
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="bg-[#1f2833] text-[#45a29e] text-[10px] px-2 py-1 rounded uppercase tracking-widest font-bold border border-[#45a29e]/30">Sector ${level.id}</span>
+                        ${isUnlocked && unlockedLevels.includes(level.id + 1) ? '✅' : (isUnlocked ? '🔓' : '🔒')}
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">${level.title.split(': ')[1] || level.title}</h3>
+                    <p class="text-sm text-slate-400 mb-4 flex-1">${level.desc}</p>
+                    <div class="mt-auto flex flex-col gap-3">
+                        ${!isUnlocked ? `<span class="text-[10px] text-red-400 font-bold tracking-widest uppercase text-center block">🔒 Restricted Access</span>` : '<span class="text-[10px] opacity-0 font-bold tracking-widest block h-[15px]">Spacer</span>'}
+                        <button class="w-full py-2 ${isUnlocked ? 'cyber-btn' : 'bg-[#1f2833] text-slate-500'} rounded font-bold uppercase tracking-wider text-sm transition">
+                            ${isUnlocked ? 'Commence' : 'Locked'}
+                        </button>
+                    </div>
+                `;
+                if (isUnlocked) card.addEventListener('click', () => loadLevel(level));
+                levelGrid.appendChild(card);
+            });
+        }
+
+        function loadLevel(level) {
+            currentLevelData = level;
+            currentLevelTitleEl.innerText = level.title;
+            
+            viewLevelSelect.classList.add('hidden');
+            viewGame.classList.remove('hidden');
+            headerStats.classList.remove('hidden');
+            
+            build3DLevel(level);
+            resetGameState();
+        }
+
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            switchNav('missions'); 
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', resetGameState);
+        
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('modal-progress').style.width = '0%';
+            resetGameState();
+        });
+
+        // Passkey UI Logic
+        const passkeyModal = document.getElementById('passkey-modal');
+        document.getElementById('btn-open-passkey').addEventListener('click', () => {
+            passkeyModal.classList.remove('hidden');
+            passkeyModal.classList.add('flex');
+        });
+
+        document.getElementById('btn-cancel-passkey').addEventListener('click', () => {
+            passkeyModal.classList.add('hidden');
+            passkeyModal.classList.remove('flex');
+            document.getElementById('passkey-input').value = '';
+        });
+
+        document.getElementById('btn-submit-passkey').addEventListener('click', () => {
+            const input = document.getElementById('passkey-input').value.toUpperCase().trim();
+            const level = LEVELS.find(l => l.passkey === input);
+            if (level && !unlockedLevels.includes(level.id)) {
+                unlockedLevels.push(level.id);
+                alert(`Passkey Accepted! Sector ${level.id} unlocked.`);
+                renderLevelSelection();
+                document.getElementById('btn-cancel-passkey').click();
+            } else if (level && unlockedLevels.includes(level.id)) {
+                alert(`Sector ${level.id} is already unlocked.`);
+            } else {
+                alert("Invalid Passkey.");
+            }
+        });
+
+        const passcodeDbModal = document.getElementById('passcode-db-modal');
+        document.getElementById('btn-open-passcode-db').addEventListener('click', () => {
+            const list = document.getElementById('passcode-list');
+            list.innerHTML = '';
+            LEVELS.forEach(l => {
+                if (l.passkey) {
+                    list.innerHTML += `
+                        <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                            <span class="text-slate-400 text-sm font-bold uppercase tracking-wider">Sector ${l.id}</span>
+                            <span class="text-[#fce81a] font-bold tracking-widest">${l.passkey}</span>
+                        </div>
+                    `;
+                }
+            });
+            passcodeDbModal.classList.remove('hidden');
+            passcodeDbModal.classList.add('flex');
+        });
+
+        document.getElementById('btn-close-passcode-db').addEventListener('click', () => {
+            passcodeDbModal.classList.add('hidden');
+            passcodeDbModal.classList.remove('flex');
+        });
+
+        // ==========================================
+        // ALGORITHMS & PATHFINDING
+        // ==========================================
+        class PriorityQueue {
+            constructor() { this.elements = []; }
+            enqueue(element, priority) {
+                this.elements.push({element, priority});
+                this.elements.sort((a, b) => a.priority - b.priority);
+            }
+            dequeue() { return this.elements.shift().element; }
+            isEmpty() { return this.elements.length === 0; }
+        }
+
+        // Modified with forbiddenNodes to force Self-Avoiding Walk
+        function findShortestPath(start, end, grid, algoType, forbiddenNodes = new Set()) {
+            const pq = new PriorityQueue();
+            const queue = [];
+            const stack = [];
+            const costSoFar = {};
+            const cameFrom = {};
+            const processed = new Set();
+            const visitedOrder = [];
+
+            const startKey = `${start.r},${start.c}`;
+            if (forbiddenNodes.has(startKey)) return { path: [], cost: Infinity, visitedOrder: [], mem: 0, eval: 0 };
+            
+            costSoFar[startKey] = 0;
+            cameFrom[startKey] = null;
+
+            if (algoType === 'dijkstra' || algoType === 'astar' || algoType === 'greedy' || algoType === 'random') pq.enqueue(start, 0);
+            else if (algoType === 'bfs') queue.push(start);
+            else if (algoType === 'dfs') stack.push(start);
+
+            let maxMem = 0;
+
+            while (!pq.isEmpty() || queue.length > 0 || stack.length > 0) {
+                let currentMem = (algoType === 'dijkstra' || algoType === 'astar' || algoType === 'greedy' || algoType === 'random') ? pq.elements.length : (algoType === 'bfs' ? queue.length : stack.length);
+                if (currentMem > maxMem) maxMem = currentMem;
+
+                let current;
+                if (algoType === 'dijkstra' || algoType === 'astar' || algoType === 'greedy' || algoType === 'random') current = pq.dequeue();
+                else if (algoType === 'bfs') current = queue.shift();
+                else if (algoType === 'dfs') current = stack.pop();
+
+                const currentKey = `${current.r},${current.c}`;
+
+                if (processed.has(currentKey)) continue;
+                processed.add(currentKey);
+
+                if (currentKey !== startKey && currentKey !== `${end.r},${end.c}`) {
+                    visitedOrder.push(current);
+                }
+
+                if (current.r === end.r && current.c === end.c) {
+                    if (algoType === 'bfs' || algoType === 'dfs') break; 
+                }
+
+                const neighbors = [
+                    {r: current.r - 1, c: current.c}, {r: current.r + 1, c: current.c},
+                    {r: current.r, c: current.c - 1}, {r: current.r, c: current.c + 1}
+                ];
+
+                for (const next of neighbors) {
+                    if (next.r >= 0 && next.r < 10 && next.c >= 0 && next.c < 10) {
+                        const nextCost = grid[next.r][next.c];
+                        if (nextCost === 999) continue; 
+                        
+                        const nextKey = `${next.r},${next.c}`;
+                        if (forbiddenNodes.has(nextKey)) continue;
+                        
+                        // Prevent algorithms from evaluating backwards (U-Turns) locally
+                        if (cameFrom[currentKey] && next.r === cameFrom[currentKey].r && next.c === cameFrom[currentKey].c) continue;
+
+                        const newCost = costSoFar[currentKey] + nextCost;
+
+                        if (algoType === 'dijkstra' || algoType === 'astar' || algoType === 'greedy' || algoType === 'random') {
+                            if (!(nextKey in costSoFar) || newCost < costSoFar[nextKey]) {
+                                costSoFar[nextKey] = newCost;
+                                const heuristic = Math.abs(next.r - end.r) + Math.abs(next.c - end.c);
+                                let priority = newCost; 
+                                if (algoType === 'astar') priority = newCost + heuristic;
+                                else if (algoType === 'greedy') priority = heuristic; 
+                                else if (algoType === 'random') priority = Math.random(); 
+                                
+                                pq.enqueue(next, priority);
+                                cameFrom[nextKey] = current;
+                            }
+                        } else {
+                            if (!(nextKey in cameFrom)) {
+                                costSoFar[nextKey] = newCost; 
+                                cameFrom[nextKey] = current;
+                                if (algoType === 'bfs') queue.push(next);
+                                if (algoType === 'dfs') stack.push(next);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let current = end;
+            let path = [];
+            let totalCost = costSoFar[`${end.r},${end.c}`];
+            if (totalCost === undefined) return { path: [], cost: Infinity, visitedOrder: visitedOrder, mem: maxMem, eval: processed.size };
+
+            while (current != null) {
+                path.push(current);
+                current = cameFrom[`${current.r},${current.c}`];
+            }
+            return { path: path.reverse(), cost: totalCost, visitedOrder: visitedOrder, mem: maxMem, eval: processed.size };
+        }
+
+        function getPermutations(arr) {
+            if (arr.length === 0) return [[]];
+            let result = [];
+            for (let i = 0; i < arr.length; i++) {
+                let rest = getPermutations(arr.slice(0, i).concat(arr.slice(i + 1)));
+                for (let j = 0; j < rest.length; j++) {
+                    result.push([arr[i]].concat(rest[j]));
+                }
+            }
+            return result;
+        }
+
+        function runAlgorithm(algoType) {
+            const startTime = performance.now();
+            let totalMaxMem = 0;
+            let totalEval = 0;
+
+            let bestPath = null;
+            let bestCost = Infinity;
+            let bestVisited = [];
+
+            const w = currentLevelData.waypoint ? [{...currentLevelData.waypoint, type:'W'}] : [];
+            const batteries = (currentLevelData.batteries || []).map((b,i) => ({...b, type:'B', id:i}));
+
+            const bSubsets = [[]];
+            for (let b of batteries) {
+                const len = bSubsets.length;
+                for (let i=0; i<len; i++) bSubsets.push([...bSubsets[i], b]);
+            }
+
+            bSubsets.forEach(subset => {
+                const toVisit = [...w, ...subset];
+                const perms = getPermutations(toVisit);
+                if (perms.length === 0) perms.push([]);
+
+                perms.forEach(perm => {
+                    const seq = [currentLevelData.start, ...perm, currentLevelData.end];
+                    let isValid = true;
+                    let fullPath = [];
+                    let fullVisited = [];
+                    let collectedBatIds = new Set();
+                    let currentForbidden = new Set(); // Ensure self-avoiding walk across waypoints
+
+                    let tempEval = 0;
+                    let tempMaxMem = 0;
+
+                    for (let i=0; i<seq.length-1; i++) {
+                        const res = findShortestPath(seq[i], seq[i+1], currentLevelData.grid, algoType, currentForbidden);
+                        if (res.cost === Infinity) { isValid = false; break; }
+                        
+                        tempEval += res.eval;
+                        if (res.mem > tempMaxMem) tempMaxMem = res.mem;
+
+                        if (i === 0) fullPath.push(...res.path);
+                        else fullPath.push(...res.path.slice(1)); 
+
+                        // Lock out nodes to prevent double-stepping across segments
+                        for(let j=0; j<res.path.length-1; j++) {
+                            currentForbidden.add(`${res.path[j].r},${res.path[j].c}`);
+                        }
+
+                        fullVisited.push(...res.visitedOrder);
+                    }
+
+                    if (isValid) {
+                        let rawCost = 0;
+                        fullPath.forEach((n, idx) => {
+                            if (idx > 0) rawCost += currentLevelData.grid[n.r][n.c]; 
+                            batteries.forEach(b => {
+                                if (b.r === n.r && b.c === n.c) collectedBatIds.add(b.id);
+                            });
+                        });
+
+                        const finalCost = rawCost - (collectedBatIds.size * 10);
+                        if (finalCost < bestCost) {
+                            bestCost = finalCost;
+                            bestPath = fullPath;
+                            bestVisited = fullVisited;
+                            totalEval = tempEval;
+                            totalMaxMem = tempMaxMem;
+                        }
+                    }
+                });
+            });
+
+            const endTime = performance.now();
+            
+            // Clean visual duplicates to prevent visual stacking on evaluations
+            let bestVisitedFiltered = [];
+            let vSet = new Set();
+            for (let v of bestVisited) {
+                const key = `${v.r},${v.c}`;
+                if (!vSet.has(key)) {
+                    vSet.add(key);
+                    bestVisitedFiltered.push(v);
+                }
+            }
+
+            return { 
+                path: bestPath || [], 
+                cost: bestCost, 
+                visitedOrder: bestVisitedFiltered,
+                stats: { time: (endTime - startTime).toFixed(2), memory: totalMaxMem, evaluated: totalEval }
+            };
+        }
+
+        // ==========================================
+        // EVALUATION & ANIMATION
+        // ==========================================
+        function startRoverAnimation(path, callback) {
+            roverAnimState.path = [...path];
+            if (roverAnimState.path.length === 0 || !isWebGLSupported) return callback();
+            
+            roverAnimState.index = 0;
+            roverAnimState.progress = 0;
+            roverAnimState.callback = callback;
+            roverAnimState.active = true;
+        }
+
+        document.getElementById('btn-evaluate').addEventListener('click', () => {
+            if (stateEvaluated) return;
+            if (!hasReachedEnd) {
+                showToast("Establish route to Relay first.");
+                return;
+            }
+
+            stateEvaluated = true;
+            const btnEvaluate = document.getElementById('btn-evaluate');
+            btnEvaluate.disabled = true;
+            btnEvaluate.innerText = "Executing...";
+
+            const algoType = document.getElementById('algo-select').value;
+            const result = runAlgorithm(algoType);
+            const grid = currentLevelData.grid;
+            
+            startRoverAnimation(playerPath, () => {
+                
+                if (result.cost === Infinity) {
+                    showScoreModal(Infinity, parseInt(playerCostEl.innerText), 0, 0, algoType, true, result.stats);
+                    return;
+                }
+
+                if (isWebGLSupported) {
+                    result.visitedOrder.forEach((node, index) => {
+                        setTimeout(() => {
+                            const geoMarker = new THREE.PlaneGeometry(0.8, 0.8);
+                            geoMarker.rotateX(-Math.PI / 2);
+                            const marker = new THREE.Mesh(geoMarker, matAlgoVisited);
+                            let cost = grid[node.r][node.c];
+                            let h = getTerrainHeight(cost) + 0.505; 
+                            
+                            marker.position.set(node.c + GRID_OFFSET, h, node.r + GRID_OFFSET);
+                            scene.add(marker);
+                            algoVisitedMeshes.push(marker);
+                        }, index * 20); 
+                    });
+                }
+
+                const totalVisitTime = isWebGLSupported ? result.visitedOrder.length * 20 : 0;
+
+                setTimeout(() => {
+                    if (isWebGLSupported) {
+                        result.path.forEach((node, index) => {
+                            setTimeout(() => {
+                                const geoMarker = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+                                const marker = new THREE.Mesh(geoMarker, matAlgoPath);
+                                let cost = grid[node.r][node.c];
+                                let h = getTerrainHeight(cost) + 0.75;
+                                
+                                marker.position.set(node.c + GRID_OFFSET, h, node.r + GRID_OFFSET);
+                                scene.add(marker);
+                                algoPathMeshes.push(marker);
+                            }, index * 40); 
+                        });
+                    }
+
+                    const playerCost = parseInt(playerCostEl.innerText);
+                    const algoCost = result.cost;
+                    let scorePct = (algoCost / playerCost) * 100;
+                    let actualScore = scorePct; 
+                    if(scorePct > 100) scorePct = 100; 
+
+                    const animationDelay = isWebGLSupported ? (result.path.length * 40) + 600 : 0;
+
+                    setTimeout(() => {
+                        showScoreModal(algoCost, playerCost, scorePct, actualScore, algoType, false, result.stats);
+                    }, animationDelay);
+                    
+                }, totalVisitTime + (isWebGLSupported ? 300 : 0));
+                
+            });
+        });
+
+        function showScoreModal(algoCost, playerCost, displayScorePct, actualScorePct, algoType, aiFailed, stats) {
+            document.getElementById('modal-optimal').innerText = aiFailed ? "FAILED" : algoCost;
+            document.getElementById('modal-player').innerText = playerCost;
+            
+            const algoNames = { 'astar': "A* Heuristic", 'dijkstra': "Dijkstra Protocol", 'greedy': "Greedy BFS", 'bfs': "Breadth-First", 'dfs': "Depth-First", 'random': "Random Malfunction" };
+            document.getElementById('modal-algo-name').innerText = `Comparison: ${algoNames[algoType]}`;
+            
+            document.getElementById('modal-stat-time').innerText = stats.time + " ms";
+            document.getElementById('modal-stat-mem').innerText = stats.memory;
+            document.getElementById('modal-stat-eval').innerText = stats.evaluated;
+
+            const progress = document.getElementById('modal-progress');
+            const scoreText = document.getElementById('modal-score');
+            const msg = document.getElementById('modal-message');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            setTimeout(() => {
+                document.getElementById('modal-content').classList.remove('scale-95');
+                document.getElementById('modal-content').classList.add('scale-100');
+                
+                if (aiFailed) {
+                    progress.style.width = `100%`;
+                    scoreText.innerText = `N/A`;
+                    msg.innerText = `NO VALID PATH EXISTS. ALGORITHM FAILED.`;
+                    msg.className = "text-center text-sm font-bold mt-4 text-[#66fcf1] uppercase tracking-widest";
+                    return; 
+                }
+
+                progress.style.width = `${displayScorePct}%`;
+                
+                let current = 0;
+                const interval = setInterval(() => {
+                    current += 2;
+                    if(current >= displayScorePct) {
+                        current = displayScorePct;
+                        clearInterval(interval);
+                        
+                        if (actualScorePct > 100) {
+                            msg.innerText = `Outstanding. AI bypassed.`;
+                            msg.className = "text-center text-sm font-bold mt-4 text-[#66fcf1] uppercase tracking-widest";
+                            scoreText.innerText = `>100%`;
+                        } else if (actualScorePct === 100) {
+                            msg.innerText = "Optimal route confirmed.";
+                            msg.className = "text-center text-sm font-bold mt-4 text-green-400 uppercase tracking-widest";
+                        } else if (actualScorePct >= 80) {
+                            msg.innerText = "Acceptable. Minor energy waste.";
+                            msg.className = "text-center text-sm font-bold mt-4 text-yellow-400 uppercase tracking-widest";
+                        } else {
+                            msg.innerText = "Warning: Severe battery drain.";
+                            msg.className = "text-center text-sm font-bold mt-4 text-red-400 uppercase tracking-widest";
+                        }
+                        
+                        if (currentLevelData.id === 'custom') {
+                            const btnNext = document.getElementById('btn-next');
+                            btnNext.innerText = "Back to Builder";
+                            btnNext.onclick = () => {
+                                modal.classList.add('hidden');
+                                modal.classList.remove('flex');
+                                document.getElementById('modal-content').classList.add('scale-95');
+                                progress.style.width = '0%';
+                                
+                                unloadLevel();
+                                viewGame.classList.add('hidden');
+                                headerStats.classList.add('hidden');
+                                document.getElementById('view-builder').classList.remove('hidden');
+                            };
+                        } else {
+                            const nextLevelId = currentLevelData.id + 1;
+                            if (actualScorePct >= 100 && !unlockedLevels.includes(nextLevelId) && nextLevelId <= LEVELS.length) {
+                                unlockedLevels.push(nextLevelId);
+                                saveProgress();
+                            }
+
+                            const btnNext = document.getElementById('btn-next');
+                            if (currentLevelData.id === LEVELS.length && actualScorePct >= 100) {
+                                btnNext.innerText = "Mission Complete";
+                                btnNext.onclick = () => window.location.reload();
+                            } else {
+                                btnNext.innerText = "Next Sector";
+                                btnNext.onclick = () => {
+                                    modal.classList.add('hidden');
+                                    modal.classList.remove('flex');
+                                    document.getElementById('modal-content').classList.add('scale-95');
+                                    progress.style.width = '0%';
+                                    
+                                    const nextLvl = LEVELS.find(l => l.id === nextLevelId);
+                                    if(nextLvl) loadLevel(nextLvl);
+                                    else {
+                                        unloadLevel();
+                                        document.getElementById('btn-back-menu').click();
+                                    }
+                                };
+                            }
+                        }
+                    }
+                    if(actualScorePct <= 100) scoreText.innerText = `${Math.floor(current)}%`;
+                }, 15);
+            }, 100);
+        }
+
+        // ==========================================
+        // RENDER LOOP
+        // ==========================================
+        function animate() {
+            if (!isWebGLSupported) return;
+            requestAnimationFrame(animate);
+            
+            if (roverAnimState.active) {
+                const p1 = roverAnimState.path[roverAnimState.index];
+                const p2 = roverAnimState.path[roverAnimState.index + 1];
+
+                if (p2) {
+                    roverAnimState.progress += 0.08; 
+                    if (roverAnimState.progress >= 1) {
+                        roverAnimState.progress = 0;
+                        roverAnimState.index++;
+                    } else {
+                        const grid = currentLevelData.grid;
+                        const y1 = getTerrainHeight(grid[p1.r][p1.c]) + 0.5;
+                        const y2 = getTerrainHeight(grid[p2.r][p2.c]) + 0.5;
+                        
+                        const x1 = p1.c + GRID_OFFSET;
+                        const z1 = p1.r + GRID_OFFSET;
+                        const x2 = p2.c + GRID_OFFSET;
+                        const z2 = p2.r + GRID_OFFSET;
+
+                        const curX = THREE.MathUtils.lerp(x1, x2, roverAnimState.progress);
+                        const curY = THREE.MathUtils.lerp(y1, y2, roverAnimState.progress);
+                        const curZ = THREE.MathUtils.lerp(z1, z2, roverAnimState.progress);
+
+                        roverMesh.position.set(curX, curY, curZ);
+                        roverMesh.lookAt(new THREE.Vector3(x2, curY, z2));
+
+                        if (grid[p1.r][p1.c] === 5 && Math.random() > 0.6) {
+                            spawnDust(curX, curZ);
+                        }
+                    }
+                } else {
+                    roverAnimState.active = false;
+                    if (roverAnimState.callback) roverAnimState.callback();
+                }
+            } else if (inGarage && garageRoverMesh && garageRoverMesh.userData.isHover) {
+                garageRoverMesh.children[0].position.y = Math.sin(Date.now() * 0.005) * 0.05 + 0.4;
+            } else if (roverMesh && roverMesh.userData.isHover) {
+                roverMesh.children[0].position.y = Math.sin(Date.now() * 0.005) * 0.05;
+            }
+
+            for(let i = dustParticles.length - 1; i >= 0; i--) {
+                let p = dustParticles[i];
+                p.life -= 0.02;
+                p.mesh.position.y += 0.01;
+                p.mesh.scale.setScalar(1 + (1 - p.life));
+                p.mesh.material.opacity = p.life * 0.6;
+                if(p.life <= 0) {
+                    scene.remove(p.mesh);
+                    dustParticles.splice(i, 1);
+                }
+            }
+
+            if (relayMesh && relayMesh.children[1]) {
+                relayMesh.children[1].rotation.y = Math.sin(Date.now() * 0.003) * 0.3;
+            }
+            
+            customObjects.forEach(o => {
+                o.rotation.y += 0.02; 
+            });
+            
+            algoPathMeshes.forEach(m => m.rotation.y += 0.05);
+
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // MISSION ARCHITECT 
+        // ==========================================
+        let customGrid = Array(10).fill().map(() => Array(10).fill(1));
+        let customStart = {r: 0, c: 0};
+        let customEnd = {r: 9, c: 9};
+        let customWaypoint = null;
+        let customBatteries = [];
+        let currentTool = '1';
+        let isPaintingBuilder = false;
+
+        const builderGridEl = document.getElementById('builder-grid');
+
+        document.getElementById('btn-open-builder').addEventListener('click', () => {
+            viewLevelSelect.classList.add('hidden');
+            document.getElementById('view-builder').classList.remove('hidden');
+            initBuilderGrid();
+        });
+
+        document.getElementById('btn-close-builder').addEventListener('click', () => {
+            document.getElementById('view-builder').classList.add('hidden');
+            viewLevelSelect.classList.remove('hidden');
+        });
+
+        document.getElementById('builder-tools').addEventListener('click', (e) => {
+            if (e.target.classList.contains('builder-tool')) {
+                document.querySelectorAll('.builder-tool').forEach(b => b.classList.remove('tool-active'));
+                e.target.classList.add('tool-active');
+                currentTool = e.target.dataset.tool;
+            }
+        });
+
+        function initBuilderGrid() {
+            builderGridEl.innerHTML = '';
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<10; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'builder-cell flex items-center justify-center text-xs md:text-sm font-bold';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    updateBuilderCellUI(cell, r, c);
+
+                    cell.addEventListener('pointerdown', (e) => {
+                        isPaintingBuilder = true;
+                        applyBuilderTool(e.target);
+                    });
+                    cell.addEventListener('pointerenter', (e) => {
+                        if (isPaintingBuilder) applyBuilderTool(e.target);
+                    });
+                    
+                    builderGridEl.appendChild(cell);
+                }
+            }
+            window.addEventListener('pointerup', () => isPaintingBuilder = false, {once: false});
+        }
+
+        function updateBuilderCellUI(cell, r, c) {
+            const cost = customGrid[r][c];
+            cell.style.backgroundColor = cost === 1 ? '#7a3b2e' : (cost === 3 ? '#4a2618' : (cost === 999 ? '#111111' : '#c86b24'));
+            cell.innerHTML = '';
+            if (r === customStart.r && c === customStart.c) cell.innerHTML = '🚙';
+            else if (r === customEnd.r && c === customEnd.c) cell.innerHTML = '🚩';
+            else if (customWaypoint && r === customWaypoint.r && c === customWaypoint.c) cell.innerHTML = '💎';
+            else if (customBatteries.some(b => b.r === r && b.c === c)) cell.innerHTML = '🔋';
+        }
+
+        function applyBuilderTool(cell) {
+            const r = parseInt(cell.dataset.r);
+            const c = parseInt(cell.dataset.c);
+
+            if (currentTool === 'start') {
+                const oldStartCell = builderGridEl.querySelector(`[data-r="${customStart.r}"][data-c="${customStart.c}"]`);
+                customStart = {r, c};
+                if(oldStartCell) updateBuilderCellUI(oldStartCell, parseInt(oldStartCell.dataset.r), parseInt(oldStartCell.dataset.c));
+            } else if (currentTool === 'end') {
+                const oldEndCell = builderGridEl.querySelector(`[data-r="${customEnd.r}"][data-c="${customEnd.c}"]`);
+                customEnd = {r, c};
+                if(oldEndCell) updateBuilderCellUI(oldEndCell, parseInt(oldEndCell.dataset.r), parseInt(oldEndCell.dataset.c));
+            } else if (currentTool === 'waypoint') {
+                if(r === customStart.r && c === customStart.c) return;
+                if(r === customEnd.r && c === customEnd.c) return;
+                
+                const oldWayCell = customWaypoint ? builderGridEl.querySelector(`[data-r="${customWaypoint.r}"][data-c="${customWaypoint.c}"]`) : null;
+                
+                if(customWaypoint && customWaypoint.r === r && customWaypoint.c === c) customWaypoint = null;
+                else customWaypoint = {r, c};
+                
+                if(oldWayCell) updateBuilderCellUI(oldWayCell, parseInt(oldWayCell.dataset.r), parseInt(oldWayCell.dataset.c));
+                
+            } else if (currentTool === 'battery') {
+                if(r === customStart.r && c === customStart.c) return;
+                if(r === customEnd.r && c === customEnd.c) return;
+                if(customWaypoint && customWaypoint.r === r && customWaypoint.c === c) return;
+                
+                const existingIdx = customBatteries.findIndex(b => b.r === r && b.c === c);
+                if (existingIdx >= 0) {
+                    customBatteries.splice(existingIdx, 1); 
+                } else if (customBatteries.length < 3) {
+                    customBatteries.push({r, c}); 
+                } else {
+                    alert("Max 3 Batteries allowed per sector.");
+                }
+            } else {
+                const cost = parseInt(currentTool);
+                customGrid[r][c] = cost;
+                
+                if(r === customStart.r && c === customStart.c) customStart = {r: -1, c: -1}; 
+                if(r === customEnd.r && c === customEnd.c) customEnd = {r: -1, c: -1}; 
+                if(customWaypoint && r === customWaypoint.r && c === customWaypoint.c) customWaypoint = null;
+                customBatteries = customBatteries.filter(b => !(b.r === r && b.c === c));
+            }
+            updateBuilderCellUI(cell, r, c);
+        }
+
+        document.getElementById('btn-play-custom').addEventListener('click', () => {
+            if (customStart.r === -1 || customEnd.r === -1) {
+                alert("You must place both a Rover (Start) and a Flag (End) to deploy!");
+                return;
+            }
+
+            const customLevelData = {
+                id: 'custom',
+                title: "Custom Mission: Architect's Sandbox",
+                desc: "User-generated topography.",
+                grid: JSON.parse(JSON.stringify(customGrid)), 
+                start: {...customStart},
+                end: {...customEnd},
+                waypoint: customWaypoint ? {...customWaypoint} : null,
+                batteries: JSON.parse(JSON.stringify(customBatteries))
+            };
+            
+            document.getElementById('view-builder').classList.add('hidden');
+            viewGame.classList.remove('hidden');
+            headerStats.classList.remove('hidden');
+            
+            build3DLevel(customLevelData);
+            resetGameState();
+            currentLevelData = customLevelData;
+            currentLevelTitleEl.innerText = customLevelData.title;
+        });
+
+        // ==========================================
+        // ALGORITHM LEARNING PAGE (2D VISUALIZER)
+        // ==========================================
+        const ALGO_DATA = {
+            'astar': {
+                title: 'A* (A-Star) Heuristic Search',
+                desc: 'A* is the industry standard for pathfinding in games and GPS systems. It evaluates nodes by combining two metrics: <br><br><b>1. G-Cost:</b> The actual energy/distance spent to reach a tile from the start.<br><b>2. H-Cost (Heuristic):</b> An estimated distance from the tile to the target (often ignoring obstacles).<br><br>By calculating <b>F = G + H</b>, A* actively prioritizes paths that head <i>towards</i> the goal. This "homing" behavior prevents it from wasting time searching backwards, making it drastically faster than Dijkstra while still guaranteeing the optimal, lowest-cost route.',
+                color: '#fce81a'
+            },
+            'dijkstra': {
+                title: 'Dijkstra\'s Protocol',
+                desc: 'Dijkstra\'s Algorithm guarantees finding the absolute best, most energy-efficient route. It perfectly calculates the accumulated penalties of rough terrain, ensuring the Rover avoids deep sand if a smoother detour exists.<br><br>However, Dijkstra operates <b>blindly</b>. It has no "Heuristic" (H-cost = 0). It behaves like water flooding a room, radiating outward in all directions equally. It explores every possible low-cost tile until the expanding wave finally crashes into the destination. It is perfectly accurate, but highly inefficient and computationally expensive compared to A*.',
+                color: '#66fcf1'
+            },
+            'greedy': {
+                title: 'Greedy Best-First Search',
+                desc: 'Greedy Best-First Search is a hyper-aggressive speedrunner. Unlike A*, which balances terrain cost with the distance to the goal, Greedy BFS looks <b>ONLY</b> at the distance to the goal (the Heuristic). It completely ignores craters and deep sand, prioritizing moving physically closer to the target.<br><br>While it is incredibly fast and memory-efficient, it often gets hilariously trapped in U-shaped boulder walls and will gladly drive through the worst possible terrain if it thinks it\'s taking a shortcut.',
+                color: '#ffaa00'
+            },
+            'bfs': {
+                title: 'Breadth-First Search (BFS)',
+                desc: 'Breadth-First Search radiates outward equally in all directions, but with a massive flaw for Mars navigation: <b>It ignores terrain costs.</b><br><br>BFS only counts the number of "steps" (tiles) taken. It uses a First-In, First-Out (FIFO) queue to explore the map layer by layer, guaranteeing the path with the fewest number of tiles.<br><br>Because it treats smooth crust (1) and deep sand (5) as identical, BFS will confidently route the Rover straight through a hazardous sand trap if it saves even a single step, resulting in catastrophic battery drain.',
+                color: '#ff3333'
+            },
+            'dfs': {
+                title: 'Depth-First Search (DFS)',
+                desc: 'Depth-First Search is a reckless, blind explorer. Instead of expanding outward in a logical wave, it picks a single direction and dives as deep as possible down that path. It only stops when it hits a dead end, at which point it backtracks just enough to try the next available turn.<br><br>DFS uses a Last-In, First-Out (LIFO) stack, meaning it requires almost zero memory. However, it is completely blind to terrain costs, step counts, AND the flag\'s location. It simply takes the first path it stumbles upon, often resulting in absurd, maze-like detours.',
+                color: '#ff33aa'
+            },
+            'random': {
+                title: 'Random Walk (Malfunction)',
+                desc: 'Random Walk is a simulation of complete sensor malfunction. It assigns random priority values to every node it discovers, effectively stumbling blindly around the Martian surface.<br><br>This algorithm does not guarantee it will find a path, and if it does, the route will be incredibly inefficient. Watch it wander aimlessly across the grid. This demonstrates why heuristics and cost evaluations are so critical in robotic pathfinding!',
+                color: '#8b5cf6'
+            }
+        };
+
+        const LEARN_MAPS = [
+            // 0: The Five Paths 
+            [
+                [1, 1, 1, 1, 1, 1, 3, 1, 1, 1],
+                [1, 1, 3, 1, 5, 1, 1, 5, 1, 1],
+                [1, 5, 1, 5, 1, 5, 1, 1, 3, 1],
+                [1, 1, 5, 1, 1, 1, 5, 1, 1, 1],
+                [1, 3, 1, 1, 999, 1, 1, 5, 1, 1],
+                [1, 3, 5, 1, 999, 5, 1, 1, 3, 1],
+                [1, 1, 1, 5, 1, 1, 1, 5, 1, 1],
+                [3, 5, 1, 1, 5, 1, 5, 1, 1, 1],
+                [1, 1, 5, 5, 1, 3, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+            ],
+            // 1: The Sand Trap 
+            [
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 5, 5, 5, 5, 5, 5, 5, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+            ],
+            // 2: The Bottleneck
+            [
+                [1, 1, 1, 1, 999, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 999, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 999, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 999, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 
+                [999, 999, 999, 999, 999, 999, 999, 999, 1, 999], 
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+            ],
+            // 3: The Labyrinth
+            [
+                [1, 1, 1, 999, 1, 1, 1, 1, 1, 1],
+                [999, 1, 1, 999, 1, 999, 999, 999, 999, 1],
+                [1, 1, 999, 999, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 999, 999, 999, 999, 1, 999],
+                [999, 999, 999, 1, 1, 1, 1, 999, 1, 1],
+                [1, 1, 1, 1, 1, 999, 1, 999, 1, 999],
+                [1, 999, 999, 999, 999, 999, 1, 999, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 999, 999, 1],
+                [999, 999, 999, 999, 999, 999, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+            ],
+            // 4: The Open Plain
+            [
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 3, 1, 1, 1, 1, 3, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 3, 3, 1, 1, 1, 1],
+                [1, 1, 1, 1, 3, 3, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 3, 1, 1, 1, 1, 3, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+            ]
+        ];
+
+        let currentLearnMapIndex = 0;
+        const learnStart = {r: 1, c: 1};
+        const learnEnd = {r: 8, c: 8};
+        
+        let activeLearnAlgo = 'astar';
+        let learnAnimationTimeouts = [];
+        let isLearnAnimating = false;
+
+        const learnInfoContainer = document.getElementById('learn-algo-info');
+        const learnGridEl = document.getElementById('learn-grid');
+
+        document.getElementById('learn-map-selector').addEventListener('change', (e) => {
+            currentLearnMapIndex = parseInt(e.target.value);
+            initLearningGrid();
+        });
+
+        function initLearningGrid() {
+            learnGridEl.innerHTML = '';
+            document.getElementById('learn-stats').classList.add('opacity-0');
+            
+            const mapData = LEARN_MAPS[currentLearnMapIndex];
+            
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<10; c++) {
+                    const cost = mapData[r][c];
+                    const cell = document.createElement('div');
+                    let bgClass = 'learn-crust';
+                    if (cost === 5) bgClass = 'learn-sand';
+                    if (cost === 999) bgClass = 'learn-boulder';
+                    
+                    cell.className = `learn-cell ${bgClass} flex items-center justify-center text-xs md:text-sm`;
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    if (r === learnStart.r && c === learnStart.c) cell.innerHTML = '🚙';
+                    if (r === learnEnd.r && c === learnEnd.c) cell.innerHTML = '🚩';
+                    
+                    learnGridEl.appendChild(cell);
+                }
+            }
+            updateLearnInfo();
+        }
+
+        function clearLearnGridStyles() {
+            document.querySelectorAll('.learn-cell').forEach(c => {
+                c.classList.remove('learn-visited', 'learn-path');
+            });
+            learnAnimationTimeouts.forEach(t => clearTimeout(t));
+            learnAnimationTimeouts = [];
+            isLearnAnimating = false;
+            document.getElementById('btn-learn-simulate').innerText = "Run Simulation";
+            document.getElementById('btn-learn-simulate').disabled = false;
+        }
+
+        function updateLearnInfo() {
+            const data = ALGO_DATA[activeLearnAlgo];
+            learnInfoContainer.innerHTML = `
+                <h3 class="text-2xl font-bold mb-4" style="color: ${data.color}">${data.title}</h3>
+                <p class="text-slate-300 text-sm md:text-base leading-relaxed">${data.desc}</p>
+            `;
+            clearLearnGridStyles();
+            document.getElementById('learn-stats').classList.add('opacity-0');
+        }
+
+        document.getElementById('learn-algo-selector').addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                document.querySelectorAll('#learn-algo-selector button').forEach(b => {
+                    b.classList.remove('text-white', 'border-[#66fcf1]', 'bg-[#66fcf1]/20');
+                    b.classList.add('text-slate-400', 'border-transparent');
+                });
+                e.target.classList.remove('text-slate-400', 'border-transparent');
+                e.target.classList.add('text-white', 'border-[#66fcf1]', 'bg-[#66fcf1]/20');
+                
+                activeLearnAlgo = e.target.dataset.algo;
+                updateLearnInfo();
+            }
+        });
+
+        function runLearnAlgorithm(type) {
+            const startTime = performance.now();
+            let maxMemory = 0;
+
+            const pq = new PriorityQueue();
+            const queue = [];
+            const stack = [];
+            const costSoFar = {};
+            const cameFrom = {};
+            const processed = new Set();
+            const visitedOrder = [];
+
+            const startKey = `${learnStart.r},${learnStart.c}`;
+            costSoFar[startKey] = 0;
+            cameFrom[startKey] = null;
+
+            if (type === 'dijkstra' || type === 'astar' || type === 'greedy' || type === 'random') pq.enqueue(learnStart, 0);
+            else if (type === 'bfs') queue.push(learnStart);
+            else if (type === 'dfs') stack.push(learnStart);
+
+            const mapData = LEARN_MAPS[currentLearnMapIndex];
+
+            while (!pq.isEmpty() || queue.length > 0 || stack.length > 0) {
+                let currentMem = (type === 'dijkstra' || type === 'astar' || type === 'greedy' || type === 'random') ? pq.elements.length : (type === 'bfs' ? queue.length : stack.length);
+                if (currentMem > maxMemory) maxMemory = currentMem;
+
+                let current;
+                if (type === 'dijkstra' || type === 'astar' || type === 'greedy' || type === 'random') current = pq.dequeue();
+                else if (type === 'bfs') current = queue.shift();
+                else if (type === 'dfs') current = stack.pop();
+
+                const currentKey = `${current.r},${current.c}`;
+
+                if (processed.has(currentKey)) continue;
+                processed.add(currentKey);
+
+                if (currentKey !== startKey && currentKey !== `${learnEnd.r},${learnEnd.c}`) {
+                    visitedOrder.push(current);
+                }
+
+                if (current.r === learnEnd.r && current.c === learnEnd.c) {
+                    if (type === 'bfs' || type === 'dfs') break; 
+                }
+
+                const neighbors = [
+                    {r: current.r - 1, c: current.c}, {r: current.r + 1, c: current.c},
+                    {r: current.r, c: current.c - 1}, {r: current.r, c: current.c + 1}
+                ];
+
+                for (const next of neighbors) {
+                    if (next.r >= 0 && next.r < 10 && next.c >= 0 && next.c < 10) {
+                        const nextCost = mapData[next.r][next.c];
+                        if (nextCost === 999) continue; 
+                        
+                        if (cameFrom[currentKey] && next.r === cameFrom[currentKey].r && next.c === cameFrom[currentKey].c) continue;
+
+                        const newCost = costSoFar[currentKey] + nextCost;
+                        const nextKey = `${next.r},${next.c}`;
+
+                        if (type === 'dijkstra' || type === 'astar' || type === 'greedy' || type === 'random') {
+                            if (!(nextKey in costSoFar) || newCost < costSoFar[nextKey]) {
+                                costSoFar[nextKey] = newCost;
+                                const heuristic = Math.abs(next.r - learnEnd.r) + Math.abs(next.c - learnEnd.c);
+                                let priority = newCost;
+                                if (type === 'astar') priority = newCost + heuristic;
+                                else if (type === 'greedy') priority = heuristic; 
+                                else if (type === 'random') priority = Math.random(); 
+                                
+                                pq.enqueue(next, priority);
+                                cameFrom[nextKey] = current;
+                            }
+                        } else {
+                            if (!(nextKey in cameFrom)) {
+                                costSoFar[nextKey] = newCost; 
+                                cameFrom[nextKey] = current;
+                                if (type === 'bfs') queue.push(next);
+                                if (type === 'dfs') stack.push(next);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let current = learnEnd;
+            let path = [];
+            const endTime = performance.now();
+            const stats = {
+                time: (endTime - startTime).toFixed(2),
+                memory: maxMemory,
+                evaluated: processed.size
+            };
+
+            if (cameFrom[`${learnEnd.r},${learnEnd.c}`] === undefined) return { path: [], visitedOrder: visitedOrder, stats };
+
+            while (current != null) {
+                path.push(current);
+                current = cameFrom[`${current.r},${current.c}`];
+            }
+            return { path: path.reverse(), visitedOrder: visitedOrder, stats };
+        }
+
+        document.getElementById('btn-learn-simulate').addEventListener('click', () => {
+            if (isLearnAnimating) return;
+            clearLearnGridStyles();
+            isLearnAnimating = true;
+            
+            const btn = document.getElementById('btn-learn-simulate');
+            btn.disabled = true;
+            btn.innerText = "Simulating...";
+
+            const res = runLearnAlgorithm(activeLearnAlgo);
+            
+            document.getElementById('learn-stats').classList.remove('opacity-0');
+            document.getElementById('learn-stat-time').innerText = res.stats.time + " ms";
+            document.getElementById('learn-stat-mem').innerText = res.stats.memory;
+            document.getElementById('learn-stat-eval').innerText = res.stats.evaluated;
+            
+            res.visitedOrder.forEach((node, index) => {
+                const t = setTimeout(() => {
+                    const cell = learnGridEl.querySelector(`[data-r="${node.r}"][data-c="${node.c}"]`);
+                    if(cell) cell.classList.add('learn-visited');
+                }, index * 40);
+                learnAnimationTimeouts.push(t);
+            });
+
+            const pathStartTime = res.visitedOrder.length * 40 + 200;
+            
+            const t2 = setTimeout(() => {
+                res.path.forEach((node, index) => {
+                    const t3 = setTimeout(() => {
+                        const cell = learnGridEl.querySelector(`[data-r="${node.r}"][data-c="${node.c}"]`);
+                        if(cell) {
+                            cell.classList.remove('learn-visited');
+                            cell.classList.add('learn-path');
+                        }
+                    }, index * 50);
+                    learnAnimationTimeouts.push(t3);
+                });
+                
+                const t4 = setTimeout(() => {
+                    isLearnAnimating = false;
+                    btn.disabled = false;
+                    btn.innerText = "Re-run Simulation";
+                }, res.path.length * 50);
+                learnAnimationTimeouts.push(t4);
+
+            }, pathStartTime);
+            learnAnimationTimeouts.push(t2);
+        });
+
+        window.onload = () => {
+            try { initThreeJS(); } catch(e) { console.error("Could not init 3D engine:", e); }
+            renderLevelSelection();
+        };
+
+    </script>
+</body>
+</html>

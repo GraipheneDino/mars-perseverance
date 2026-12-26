@@ -1,0 +1,43 @@
+# Mars Perseverance Rover
+
+A 3D puzzle game about pathfinding. Draw a route for the rover across a 10x10 Martian grid, then
+compare its battery drain with A*, Dijkstra, Greedy BFS, BFS, DFS or a random walk. It also has a
+2D algorithm simulator, a level builder and a garage of rover skins.
+
+## Running
+
+The app uses ES modules, which browsers only load over HTTP, so opening `index.html` directly from
+disk does not work. With [Node.js](https://nodejs.org) 20 or later:
+
+```sh
+npm start   # serves the folder and opens the game
+npm test    # runs the unit tests
+```
+
+There is no build step, so any static host can serve the folder as is. Three.js, Tailwind CSS and
+the font load from CDNs, so an internet connection is required.
+
+## Structure
+
+```
+index.html      Markup for every view and modal
+css/styles.css  Styles that Tailwind utilities don't cover
+js/main.js      Entry point: starts the engine and each UI module
+js/config.js    Shared constants: terrain, limits, storage keys
+js/data/        Levels, simulator maps, algorithm articles, rover skins
+js/core/        Game logic. No DOM or Three.js, so it runs in Node
+js/scene/       Three.js: engine, camera, level, rover models, pointer input
+js/ui/          One module per view or modal, plus the router and shared helpers
+tests/          Unit tests for js/core
+```
+
+`js/ui/router.js` switches between views. Each view registers an `onEnter` and `onLeave` hook, and
+`onLeave` must clean up whatever the view started (timers, 3D objects).
+
+## Common changes
+
+- **Add a sector:** append it to `js/data/levels.js` with the next `id`, and add its expected cost
+  to `tests/route-planner.test.js`.
+- **Add a rover skin:** add it to `js/data/rover-skins.js` and add its builder at the same index in
+  `js/scene/rover-model.js`.
+- **Keep unlocked sectors between visits:** set `RESTORE_PROGRESS` to `true` in `js/config.js`.
