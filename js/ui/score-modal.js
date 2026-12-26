@@ -62,7 +62,7 @@ function hideScoreModal() {
  * @param {number} options.playerCost
  * @param {number} options.algorithmCost Infinity if the chosen algorithm found no route.
  * @param {import('../core/pathfinding.js').Algorithm} options.algorithm
- * @param {{ time: string, memory: number, evaluated: number }} options.stats
+ * @param {{ timeMs: number, peakMemory: number, evaluated: number }} options.stats
  * @param {string} options.nextLabel
  * @param {() => void} options.onNext
  * @param {() => void} options.onRetry
@@ -75,8 +75,8 @@ export function showScoreModal({
     getElement('modal-algo-label').textContent = ALGORITHM_NAMES[algorithm];
     getElement('modal-algo-cost').textContent = algorithmCost === Infinity ? 'No route' : algorithmCost;
     getElement('modal-player').textContent = playerCost;
-    getElement('modal-stat-time').textContent = `${stats.time} ms`;
-    getElement('modal-stat-mem').textContent = stats.memory;
+    getElement('modal-stat-time').textContent = `${stats.timeMs.toFixed(2)} ms`;
+    getElement('modal-stat-mem').textContent = stats.peakMemory;
     getElement('modal-stat-eval').textContent = stats.evaluated;
     scoreText.textContent = '0%';
     messageText.textContent = '';

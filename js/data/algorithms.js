@@ -5,7 +5,7 @@ export const ALGORITHM_NAMES = {
     greedy: 'Greedy BFS',
     bfs: 'Breadth-First',
     dfs: 'Depth-First',
-    random: 'Random Malfunction'
+    random: 'Random Search'
 };
 
 /** Data Archives articles. `desc` is trusted, static HTML. */
@@ -32,12 +32,12 @@ export const ALGORITHM_ARTICLES = {
     },
     'dfs': {
         title: 'Depth-First Search (DFS)',
-        desc: 'Depth-First Search is a reckless, blind explorer. Instead of expanding outward in a logical wave, it picks a single direction and dives as deep as possible down that path. It only stops when it hits a dead end, at which point it backtracks just enough to try the next available turn.<br><br>DFS uses a Last-In, First-Out (LIFO) stack, meaning it requires almost zero memory. However, it is completely blind to terrain costs, step counts, AND the flag\'s location. It simply takes the first path it stumbles upon, often resulting in absurd, maze-like detours.',
+        desc: 'Depth-First Search is a reckless, blind explorer. Instead of expanding outward in a logical wave, it picks a single direction and dives as deep as possible down that path. It only stops when it hits a dead end, at which point it backtracks just enough to try the next available turn.<br><br>DFS uses a Last-In, First-Out (LIFO) stack that can stay small, although it must still remember the tiles it has visited. However, it is completely blind to terrain costs, step counts, AND the flag\'s location. It simply takes the first path it stumbles upon, often resulting in absurd, maze-like detours.',
         color: '#ff33aa'
     },
     'random': {
-        title: 'Random Walk (Malfunction)',
-        desc: 'Random Walk is a simulation of complete sensor malfunction. It assigns random priority values to every node it discovers, effectively stumbling blindly around the Martian surface.<br><br>It will stumble upon the flag eventually, but the route is usually inefficient. Watch it wander aimlessly across the grid. This demonstrates why heuristics and cost evaluations are so critical in robotic pathfinding!',
+        title: 'Random Search (Malfunction)',
+        desc: 'Random Search is a simulation of complete sensor malfunction. It assigns random priority values to every node it discovers, effectively stumbling blindly around the Martian surface.<br><br>It will stumble upon the flag eventually, but the route is usually inefficient. Watch it wander aimlessly across the grid. This demonstrates why heuristics and cost evaluations are so critical in robotic pathfinding!',
         color: '#8b5cf6'
     }
 };

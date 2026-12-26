@@ -16,9 +16,15 @@ export const scene = new THREE.Scene();
 const frameCallbacks = [];
 const clock = new THREE.Clock();
 let renderer = null;
+let isRenderingEnabled = true;
 
 export function isWebGLAvailable() {
     return renderer !== null;
+}
+
+/** Pauses or resumes animation and drawing. The last frame stays visible. */
+export function setRenderingEnabled(isEnabled) {
+    isRenderingEnabled = isEnabled;
 }
 
 /** The rendering canvas, or null if WebGL is unavailable. */
@@ -92,6 +98,8 @@ function handleResize() {
 
 function renderFrame() {
     requestAnimationFrame(renderFrame);
+    if (!isRenderingEnabled) return;
+
     const step = Math.min(clock.getDelta() * REFERENCE_FPS, MAX_FRAME_STEP);
     frameCallbacks.forEach((callback) => callback(step));
     renderer.render(scene, camera);

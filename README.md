@@ -2,7 +2,8 @@
 
 A 3D puzzle game about pathfinding. Draw a route for the rover across a 10x10 Martian grid, then
 compare its battery drain with A*, Dijkstra, Greedy BFS, BFS, DFS or a random walk. It also has a
-2D algorithm simulator, a level builder and a garage of rover skins.
+2D algorithm simulator, a level builder, a garage of rover skins, and a Benchmark Lab for comparing
+the algorithms in reproducible experiments.
 
 ## Controls
 
@@ -19,6 +20,7 @@ disk does not work. With [Node.js](https://nodejs.org) 20 or later:
 ```sh
 npm start   # serves the folder and opens the game
 npm test    # runs the unit tests
+npm run benchmark -- --help   # runs experiments from the command line
 ```
 
 There is no build step, so any static host can serve the folder as is. Three.js, Tailwind CSS and
@@ -33,13 +35,21 @@ js/main.js      Entry point: starts the engine and each UI module
 js/config.js    Shared constants: terrain, limits, storage keys
 js/data/        Levels, simulator maps, algorithm articles, rover skins
 js/core/        Game logic. No DOM or Three.js, so it runs in Node
+js/research/    Benchmark Lab: map generator, benchmark, statistics, export. Also runs in Node
 js/scene/       Three.js: engine, camera, level, rover models, pointer input
 js/ui/          One module per view or modal, plus the router and shared helpers
-tests/          Unit tests for js/core
+tools/          Command-line benchmark
+docs/           Research guide
+tests/          Unit tests for js/core and js/research
 ```
 
 `js/ui/router.js` switches between views. Each view registers an `onEnter` and `onLeave` hook, and
 `onLeave` must clean up whatever the view started (timers, 3D objects).
+
+## Research
+
+[docs/RESEARCH.md](docs/RESEARCH.md) explains the method, every metric and its limits, and walks
+through an example study.
 
 ## Common changes
 

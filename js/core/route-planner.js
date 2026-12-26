@@ -34,21 +34,23 @@ export function getPermutations(items) {
 /**
  * Chains one search per consecutive pair of stops. Tiles used by earlier legs are
  * forbidden to later ones, so the route never crosses itself (the player's can't either).
- * Returns null if any leg is unreachable.
+ * Every search is added to `stats`. Returns null if any leg is unreachable.
  */
-function planLegs(stops, grid, algorithm) {
-    const route = { path: [stops[0]], visitedOrder: [], peakMemory: 0, evaluated: 0 };
-    const forbidden = new Set();
+function planLegs(stops, grid, algorithm, random, stats) {
+    const route = { path: [stops[0]], visitedOrder: [] };
+    const forbidden = [];
 
     for (let i = 0; i < stops.length - 1; i++) {
-        const leg = findPath(stops[i], stops[i + 1], grid, algorithm, forbidden);
+        const leg = findPath(stops[i], stops[i + 1], grid, algorithm, { forbidden, random });
+        stats.evaluated += leg.evaluated;
+        stats.generated += leg.generated;
+        stats.peakFrontier = Math.max(stats.peakFrontier, leg.peakFrontier);
+        stats.peakMemory = Math.max(stats.peakMemory, leg.peakMemory);
         if (leg.cost === Infinity) return null;
 
         route.path.push(...leg.path.slice(1));
         route.visitedOrder.push(...leg.visitedOrder);
-        route.peakMemory = Math.max(route.peakMemory, leg.peakMemory);
-        route.evaluated += leg.evaluated;
-        leg.path.slice(0, -1).forEach((node) => forbidden.add(toKey(node)));
+        forbidden.push(...leg.path.slice(0, -1));
     }
 
     return route;
@@ -70,20 +72,24 @@ function removeDuplicates(nodes) {
  *
  * @param {Level} level
  * @param {import('./pathfinding.js').Algorithm} algorithm
+ * @param {object} [options]
+ * @param {import('./random.js').Random} [options.random]
  * @returns {{ path: Position[], cost: number, visitedOrder: Position[],
- *     stats: { time: string, memory: number, evaluated: number } }}
- *     `cost` is Infinity if no route exists.
+ *     stats: import('./pathfinding.js').SearchMetrics & { timeMs: number } }}
+ *     `cost` is Infinity if no route exists. `stats` covers every combination tried, not only
+ *     the winner: `evaluated` and `generated` are totals, the peaks are of the largest search.
  */
-export function planRoute(level, algorithm) {
+export function planRoute(level, algorithm, { random } = {}) {
     const startTime = performance.now();
     const mandatoryStops = level.waypoint ? [level.waypoint] : [];
+    const stats = { evaluated: 0, generated: 0, peakFrontier: 0, peakMemory: 0 };
 
     let best = null;
     let bestCost = Infinity;
 
     for (const batteries of getSubsets(level.batteries ?? [])) {
         for (const stops of getPermutations([...mandatoryStops, ...batteries])) {
-            const route = planLegs([level.start, ...stops, level.end], level.grid, algorithm);
+            const route = planLegs([level.start, ...stops, level.end], level.grid, algorithm, random, stats);
             if (!route) continue;
 
             const cost = getRouteCost(route.path, level);
@@ -98,10 +104,6 @@ export function planRoute(level, algorithm) {
         path: best?.path ?? [],
         cost: bestCost,
         visitedOrder: removeDuplicates(best?.visitedOrder ?? []),
-        stats: {
-            time: (performance.now() - startTime).toFixed(2),
-            memory: best?.peakMemory ?? 0,
-            evaluated: best?.evaluated ?? 0
-        }
+        stats: { ...stats, timeMs: performance.now() - startTime }
     };
 }

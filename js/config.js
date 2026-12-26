@@ -1,4 +1,7 @@
-/** Grids are always square. */
+/** Stored with research data. Raise it, here and in package.json, whenever results could change. */
+export const APP_VERSION = '1.1.0';
+
+/** Side length of the game's grids. The search engine itself accepts any size. */
 export const GRID_SIZE = 10;
 
 /** Terrain types. The value is the battery cost of driving onto the tile. */

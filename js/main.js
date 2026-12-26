@@ -4,6 +4,7 @@ import { initBuilder } from './ui/builder.js';
 import { getElement } from './ui/dom.js';
 import { initGame } from './ui/game.js';
 import { initGarage } from './ui/garage.js';
+import { initLab } from './ui/lab.js';
 import { initMissions } from './ui/missions.js';
 import { initNavigation } from './ui/navigation.js';
 import { initPasskeys } from './ui/passkeys.js';
@@ -22,6 +23,7 @@ initPasskeys();
 initGarage();
 initBuilder();
 initArchives();
+initLab();
 initScoreModal();
 initGame();
 

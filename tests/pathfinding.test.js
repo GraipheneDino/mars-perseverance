@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GRID_SIZE, TERRAIN } from '../js/config.js';
-import { findPath } from '../js/core/pathfinding.js';
+import { ALGORITHMS, findPath } from '../js/core/pathfinding.js';
 import { isAdjacent, isSamePosition } from '../js/core/position.js';
 
-const ALGORITHMS = ['astar', 'dijkstra', 'greedy', 'bfs', 'dfs', 'random'];
 const START = { r: 0, c: 0 };
 const END = { r: 0, c: 4 };
 
@@ -49,7 +48,7 @@ test('A* evaluates fewer tiles than Dijkstra for the same cost', () => {
 });
 
 test('forbidden tiles are never entered', () => {
-    const { path } = findPath(START, END, createGrid(), 'astar', new Set(['0,2']));
+    const { path } = findPath(START, END, createGrid(), 'astar', { forbidden: [{ r: 0, c: 2 }] });
     assert.ok(path.length > 0);
     assert.ok(!path.some((node) => isSamePosition(node, { r: 0, c: 2 })));
 });

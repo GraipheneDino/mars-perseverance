@@ -50,6 +50,7 @@
             <nav id="main-nav" class="flex gap-4 md:gap-6 flex-wrap justify-center">
                 <button type="button" id="nav-missions" class="nav-btn active text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Mission Control</button>
                 <button type="button" id="nav-archives" class="nav-btn text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Data Archives</button>
+                <button type="button" id="nav-lab" class="nav-btn text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Benchmark Lab</button>
             </nav>
 
             <div id="header-stats" class="hidden flex gap-2 md:gap-4 absolute right-4 top-3 md:relative md:right-0 md:top-0">
@@ -101,7 +102,7 @@
                             <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="greedy">Greedy BFS</button>
                             <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="bfs">BFS</button>
                             <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="dfs">DFS</button>
-                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="random">Random Walk</button>
+                            <button type="button" class="flex-1 min-w-[100px] py-2 bg-[#1f2833] text-slate-400 border border-transparent rounded text-xs font-bold uppercase tracking-widest hover:bg-[#66fcf1]/10 transition" data-algo="random">Random Search</button>
                         </div>
 
                         <div id="learn-algo-info" class="flex-1"></div>
@@ -225,7 +226,7 @@
                         <option value="greedy">Greedy BFS (Fast/Reckless)</option>
                         <option value="bfs">BFS (Steps Only)</option>
                         <option value="dfs">DFS (Blind Run)</option>
-                        <option value="random">Random Walk (Malfunction)</option>
+                        <option value="random">Random Search (Malfunction)</option>
                     </select>
                 </div>
 
@@ -259,6 +260,91 @@
 
             <div class="absolute bottom-4 left-4 right-4 flex gap-3 overflow-x-auto p-4 glass-panel rounded-lg pointer-events-auto z-10" id="garage-skin-carousel">
                <!-- Filled by js/ui/garage.js -->
+            </div>
+        </div>
+
+        <!-- VIEW 6: Benchmark Lab -->
+        <div id="view-lab" class="hidden flex-1 overflow-y-auto p-4 md:p-8 interactive-ui bg-[#0b0c10]">
+            <div class="max-w-7xl mx-auto">
+                <div class="mb-6 text-center">
+                    <h2 class="text-3xl md:text-4xl font-bold text-[#66fcf1] mb-2 uppercase tracking-widest">Benchmark Lab</h2>
+                    <p class="text-slate-400 text-sm md:text-base max-w-2xl mx-auto">Run every algorithm on the same maps and compare the results. The same seed always gives the same maps.</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-6 items-start">
+                    <div class="w-full lg:w-72 shrink-0 space-y-4">
+                        <form id="lab-form" class="glass-panel rounded-lg p-4 space-y-4">
+                            <fieldset><legend class="lab-heading">Algorithms</legend><div id="lab-algorithms"></div></fieldset>
+                            <fieldset><legend class="lab-heading">Map types</legend><div id="lab-map-types"></div></fieldset>
+                            <fieldset>
+                                <legend class="lab-heading">Map sizes</legend>
+                                <div id="lab-sizes" class="grid grid-cols-2"></div>
+                                <p class="lab-hint">Campaign sectors are always 10×10.</p>
+                            </fieldset>
+                            <label class="block"><span class="lab-heading">Maps per type and size</span>
+                                <input type="number" name="mapsPerCondition" value="30" min="1" max="500" required class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></label>
+                            <label class="block"><span class="lab-heading">Timing repeats (0 = off)</span>
+                                <input type="number" name="timingRepeats" value="5" min="0" max="50" required class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></label>
+                            <label class="block"><span class="lab-heading">Seed</span>
+                                <input type="text" name="seed" value="1" maxlength="40" autocomplete="off" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></label>
+                            <button type="submit" id="btn-lab-run" class="cyber-btn w-full py-2 rounded font-bold">Run Benchmark</button>
+                            <div id="lab-progress" hidden>
+                                <div class="w-full bg-[#1f2833] rounded-full h-2 overflow-hidden"><div id="lab-progress-bar" class="bg-[#66fcf1] h-full w-0"></div></div>
+                                <p id="lab-progress-text" class="lab-hint" role="status"></p>
+                                <p class="lab-hint">Stay on this page. Other programs can disturb the timing.</p>
+                                <button type="button" id="btn-lab-cancel" class="mt-2 w-full py-2 border border-red-500 text-red-400 hover:bg-red-900/30 rounded text-sm font-bold">Cancel</button>
+                            </div>
+                        </form>
+                        <section id="lab-saved-section" class="glass-panel rounded-lg p-4" hidden>
+                            <h3 class="lab-heading">Saved in this browser</h3>
+                            <ul id="lab-saved" class="space-y-1"></ul>
+                        </section>
+                    </div>
+
+                    <p id="lab-empty" class="flex-1 glass-panel rounded-lg p-8 text-center text-slate-400">Results appear here after your first run. The default settings take about a minute.</p>
+
+                    <div id="lab-results" class="flex-1 min-w-0 w-full space-y-6" hidden>
+                        <p id="lab-run-info" class="text-sm text-slate-400"></p>
+                        <div class="flex flex-wrap items-end gap-3">
+                            <label><span class="lab-heading">Map type</span><select id="lab-map" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
+                            <label><span class="lab-heading">Size</span><select id="lab-size" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
+                            <label><span class="lab-heading">Metric</span><select id="lab-metric" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
+                        </div>
+
+                        <section class="glass-panel rounded-lg p-4">
+                            <h3 class="text-lg font-bold text-white">Summary</h3>
+                            <p id="lab-condition" class="lab-hint mb-2"></p>
+                            <div class="overflow-x-auto"><table id="lab-summary" class="lab-table"></table></div>
+                        </section>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                            <section class="glass-panel rounded-lg p-4 min-w-0">
+                                <h3 id="lab-scaling-title" class="text-lg font-bold text-white mb-2"></h3>
+                                <div id="lab-scaling" class="chart"></div>
+                            </section>
+                            <section class="glass-panel rounded-lg p-4 min-w-0">
+                                <h3 class="text-lg font-bold text-white mb-2">Route quality against search effort</h3>
+                                <div id="lab-tradeoff" class="chart"></div>
+                            </section>
+                        </div>
+
+                        <section id="lab-tests-section" class="glass-panel rounded-lg p-4">
+                            <h3 class="text-lg font-bold text-white">Pairwise tests</h3>
+                            <p class="lab-hint mb-2">Wilcoxon signed-rank test on the same maps, with Holm's correction. Effect size runs from −1 (first always lower) to 1 (first always higher).</p>
+                            <div class="overflow-x-auto"><table id="lab-tests" class="lab-table"></table></div>
+                        </section>
+
+                        <section class="glass-panel rounded-lg p-4">
+                            <h3 class="text-lg font-bold text-white mb-2">Export</h3>
+                            <div id="lab-exports" class="flex flex-wrap gap-2">
+                                <button type="button" data-export="records.csv" class="lab-export">Raw records (CSV)</button>
+                                <button type="button" data-export="summary.csv" class="lab-export">Summary (CSV)</button>
+                                <button type="button" data-export="tests.csv" class="lab-export">Tests (CSV)</button>
+                                <button type="button" data-export="run.json" class="lab-export">Complete run (JSON)</button>
+                            </div>
+                        </section>
+                    </div>
+                </div>
             </div>
         </div>
 

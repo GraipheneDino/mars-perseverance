@@ -1,4 +1,4 @@
-/** @typedef {'missions'|'archives'|'builder'|'game'|'garage'} ViewName */
+/** @typedef {'missions'|'archives'|'builder'|'game'|'garage'|'lab'} ViewName */
 
 const views = new Map();
 const changeListeners = [];
