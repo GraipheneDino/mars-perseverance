@@ -1,6 +1,6 @@
-import { BATTERY_BONUS } from '../config.js';
-import { findPath } from './pathfinding.js';
-import { isSamePosition, toKey } from './position.js';
+import { createSearchSpace, getAlgorithmIndex, toPositions, toTile } from './pathfinding.js';
+import { createRandomSeed } from './random.js';
+import { engine, loadBatteries, loadSpace, NO_TILE, readOutput } from './wasm.js';
 
 /** @typedef {import('./position.js').Position} Position */
 
@@ -16,94 +16,55 @@ import { isSamePosition, toKey } from './position.js';
  * @property {Position[]} [batteries] Optional pickups.
  */
 
-export function getSubsets(items) {
-    return items.reduce(
-        (subsets, item) => [...subsets, ...subsets.map((subset) => [...subset, item])],
-        [[]]
-    );
-}
-
-export function getPermutations(items) {
-    if (items.length === 0) return [[]];
-    return items.flatMap((item, index) => {
-        const rest = [...items.slice(0, index), ...items.slice(index + 1)];
-        return getPermutations(rest).map((permutation) => [item, ...permutation]);
-    });
-}
-
 /**
- * Chains one search per consecutive pair of stops. Tiles used by earlier legs are
- * forbidden to later ones, so the route never crosses itself (the player's can't either).
- * Every search is added to `stats`. Returns null if any leg is unreachable.
+ * Prepares a level for planning. `run` plans without returning anything, so that benchmarks can
+ * time it. `solve` returns the plan, with tile numbers instead of positions.
+ *
+ * @param {Level} level
  */
-function planLegs(stops, grid, algorithm, random, stats) {
-    const route = { path: [stops[0]], visitedOrder: [] };
-    const forbidden = [];
+export function createPlanner({ grid, start, end, waypoint, batteries = [] }) {
+    const space = createSearchSpace(grid);
+    const startTile = toTile(start, space);
+    const endTile = toTile(end, space);
+    const waypointTile = waypoint ? toTile(waypoint, space) : NO_TILE;
+    const batteryTiles = batteries.map((battery) => toTile(battery, space));
 
-    for (let i = 0; i < stops.length - 1; i++) {
-        const leg = findPath(stops[i], stops[i + 1], grid, algorithm, { forbidden, random });
-        stats.evaluated += leg.evaluated;
-        stats.generated += leg.generated;
-        stats.peakFrontier = Math.max(stats.peakFrontier, leg.peakFrontier);
-        stats.peakMemory = Math.max(stats.peakMemory, leg.peakMemory);
-        if (leg.cost === Infinity) return null;
-
-        route.path.push(...leg.path.slice(1));
-        route.visitedOrder.push(...leg.visitedOrder);
-        forbidden.push(...leg.path.slice(0, -1));
+    function run(algorithm, seed) {
+        loadSpace(space);
+        loadBatteries(batteryTiles);
+        return engine.plan_route(startTile, endTile, waypointTile, getAlgorithmIndex(algorithm), seed);
     }
 
-    return route;
-}
-
-function getRouteCost(path, { grid, batteries = [] }) {
-    const terrainCost = path.slice(1).reduce((total, { r, c }) => total + grid[r][c], 0);
-    const collected = batteries.filter((battery) => path.some((node) => isSamePosition(node, battery)));
-    return terrainCost - collected.length * BATTERY_BONUS;
-}
-
-function removeDuplicates(nodes) {
-    return [...new Map(nodes.map((node) => [toKey(node), node])).values()];
+    return { space, run, solve: (algorithm, seed) => readOutput(run(algorithm, seed)) };
 }
 
 /**
  * Plans the AI's route through a level: tries every subset of batteries, in every order
- * together with the waypoint, and keeps the cheapest complete route.
+ * together with the waypoint, and keeps the cheapest complete route. The route never crosses
+ * itself (the player's can't either).
  *
  * @param {Level} level
  * @param {import('./pathfinding.js').Algorithm} algorithm
  * @param {object} [options]
- * @param {import('./random.js').Random} [options.random]
+ * @param {number} [options.seed] Determines the choices of the `random` algorithm.
  * @returns {{ path: Position[], cost: number, visitedOrder: Position[],
  *     stats: import('./pathfinding.js').SearchMetrics & { timeMs: number } }}
  *     `cost` is Infinity if no route exists. `stats` covers every combination tried, not only
  *     the winner: `evaluated` and `generated` are totals, the peaks are of the largest search.
  */
-export function planRoute(level, algorithm, { random } = {}) {
+export function planRoute(level, algorithm, { seed = createRandomSeed() } = {}) {
+    const { space, run, solve } = createPlanner(level);
+    // Browsers compile the engine's functions on first use, which would take most of the time.
+    run(algorithm, seed);
+
     const startTime = performance.now();
-    const mandatoryStops = level.waypoint ? [level.waypoint] : [];
-    const stats = { evaluated: 0, generated: 0, peakFrontier: 0, peakMemory: 0 };
-
-    let best = null;
-    let bestCost = Infinity;
-
-    for (const batteries of getSubsets(level.batteries ?? [])) {
-        for (const stops of getPermutations([...mandatoryStops, ...batteries])) {
-            const route = planLegs([level.start, ...stops, level.end], level.grid, algorithm, random, stats);
-            if (!route) continue;
-
-            const cost = getRouteCost(route.path, level);
-            if (cost < bestCost) {
-                best = route;
-                bestCost = cost;
-            }
-        }
-    }
+    const { path, cost, visited, metrics } = solve(algorithm, seed);
+    const timeMs = performance.now() - startTime;
 
     return {
-        path: best?.path ?? [],
-        cost: bestCost,
-        visitedOrder: removeDuplicates(best?.visitedOrder ?? []),
-        stats: { ...stats, timeMs: performance.now() - startTime }
+        path: toPositions(path, space),
+        cost,
+        visitedOrder: toPositions(visited, space),
+        stats: { ...metrics, timeMs }
     };
 }

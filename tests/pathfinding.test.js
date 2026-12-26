@@ -47,10 +47,18 @@ test('A* evaluates fewer tiles than Dijkstra for the same cost', () => {
     assert.ok(astar.evaluated < dijkstra.evaluated);
 });
 
-test('forbidden tiles are never entered', () => {
-    const { path } = findPath(START, END, createGrid(), 'astar', { forbidden: [{ r: 0, c: 2 }] });
-    assert.ok(path.length > 0);
-    assert.ok(!path.some((node) => isSamePosition(node, { r: 0, c: 2 })));
+test('grids of any shape work, one after another', () => {
+    const wide = [[1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1]];
+    assert.equal(findPath({ r: 1, c: 0 }, { r: 0, c: 6 }, wide, 'astar').cost, 7);
+    const large = Array.from({ length: 200 }, () => Array(200).fill(TERRAIN.CRUST));
+    assert.equal(findPath(START, { r: 199, c: 199 }, large, 'dfs').path.at(-1).c, 199);
+    assert.equal(findPath({ r: 1, c: 0 }, { r: 0, c: 6 }, wide, 'astar').cost, 7);
+});
+
+test('a seed repeats a random search', () => {
+    const search = (seed) => findPath(START, { r: 9, c: 9 }, createGrid(), 'random', { seed });
+    assert.deepEqual(search(1), search(1));
+    assert.notDeepEqual(search(1), search(2));
 });
 
 test('unknown algorithms are rejected', () => {

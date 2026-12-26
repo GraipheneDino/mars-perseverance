@@ -23,8 +23,8 @@ npm test    # runs the unit tests
 npm run benchmark -- --help   # runs experiments from the command line
 ```
 
-There is no build step, so any static host can serve the folder as is. Three.js, Tailwind CSS and
-the font load from CDNs, so an internet connection is required.
+The compiled engine is included, so there is no build step and any static host can serve the folder
+as is. Three.js, Tailwind CSS and the font load from CDNs, so an internet connection is required.
 
 ## Structure
 
@@ -34,8 +34,9 @@ css/styles.css  Styles that Tailwind utilities don't cover
 js/main.js      Entry point: starts the engine and each UI module
 js/config.js    Shared constants: terrain, limits, storage keys
 js/data/        Levels, simulator maps, algorithm articles, rover skins
-js/core/        Game logic. No DOM or Three.js, so it runs in Node
-js/research/    Benchmark Lab: map generator, benchmark, statistics, export. Also runs in Node
+js/core/        Game logic. No DOM or Three.js, so it runs in Node. Includes the compiled engine
+js/research/    Benchmark Lab: benchmark, statistics, export. Also runs in Node
+engine/         Rust source of the engine: searches, route planning, map generation
 js/scene/       Three.js: engine, camera, level, rover models, pointer input
 js/ui/          One module per view or modal, plus the router and shared helpers
 tools/          Command-line benchmark
@@ -45,6 +46,24 @@ tests/          Unit tests for js/core and js/research
 
 `js/ui/router.js` switches between views. Each view registers an `onEnter` and `onLeave` hook, and
 `onLeave` must clean up whatever the view started (timers, 3D objects).
+
+## Engine
+
+Searches, route planning and map generation are written in Rust and compiled to WebAssembly
+(`js/core/engine.wasm`). `js/core/wasm.js` loads it. Everything else is JavaScript.
+
+To change the engine, install [Rust](https://rustup.rs) 1.101 or later with the
+`wasm32-unknown-unknown` target, and a C compiler, which `cargo test` needs for linking. After every edit, run on Linux, macOS or WSL:
+
+```sh
+cd engine
+cargo test
+cargo clippy --all-targets
+sh build.sh   # compiles and replaces js/core/engine.wasm
+```
+
+Commit `engine.wasm` together with the source. `npm test` checks the compiled engine, including that
+its results have not changed since version 1.1.0.
 
 ## Research
 

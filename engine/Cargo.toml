@@ -1,0 +1,21 @@
+[package]
+name = "mars-engine"
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.101"
+publish = false
+description = "Pathfinding, route planning and map generation for Mars Perseverance Rover"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cast_possible_truncation = "allow" # Grids have at most 65,536 tiles, so indices fit in 32 bits.
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

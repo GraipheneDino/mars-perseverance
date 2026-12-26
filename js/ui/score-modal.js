@@ -55,6 +55,11 @@ function hideScoreModal() {
     progressBar.style.width = '0%';
 }
 
+/** Browsers round clocks to 0.1 ms, which is longer than most plans take. */
+function formatTime(timeMs) {
+    return timeMs < 0.1 ? '< 0.1 ms' : `${timeMs.toFixed(1)} ms`;
+}
+
 /**
  * @param {object} options
  * @param {number} options.score Player efficiency in percent.
@@ -75,7 +80,7 @@ export function showScoreModal({
     getElement('modal-algo-label').textContent = ALGORITHM_NAMES[algorithm];
     getElement('modal-algo-cost').textContent = algorithmCost === Infinity ? 'No route' : algorithmCost;
     getElement('modal-player').textContent = playerCost;
-    getElement('modal-stat-time').textContent = `${stats.timeMs.toFixed(2)} ms`;
+    getElement('modal-stat-time').textContent = formatTime(stats.timeMs);
     getElement('modal-stat-mem').textContent = stats.peakMemory;
     getElement('modal-stat-eval').textContent = stats.evaluated;
     scoreText.textContent = '0%';

@@ -1,7 +1,7 @@
 import { APP_VERSION, GRID_SIZE } from '../config.js';
-import { ALGORITHMS, createSearchSpace, findPath, search } from '../core/pathfinding.js';
+import { ALGORITHMS, runSearch, searchTiles } from '../core/pathfinding.js';
 import { createRandom, deriveSeed, shuffle } from '../core/random.js';
-import { planRoute } from '../core/route-planner.js';
+import { createPlanner } from '../core/route-planner.js';
 import { LEVELS } from '../data/levels.js';
 import { GENERATED_MAP_TYPES, generateMap } from './map-generator.js';
 
@@ -59,37 +59,32 @@ export function normalizeConfig({ seed, algorithms, mapTypes, sizes, mapsPerCond
 }
 
 /**
- * One map that every algorithm solves. `solve` returns the metrics, `run` only does the work
- * that is timed. Both restart the random generator, so repeats are identical.
+ * One map that every algorithm solves. `solve` returns the result, `run` only does the work
+ * that is timed. Both use the same seed every time, so repeats are identical.
  */
 function createGeneratedProblem(seed, mapType, size, mapIndex) {
     const mapSeed = deriveSeed(seed, mapType, size, mapIndex);
-    const { grid, start, end } = generateMap(mapType, size, mapSeed);
-    const space = createSearchSpace(grid);
-    const startIndex = start.r * size + start.c;
-    const endIndex = end.r * size + end.c;
-    const createSearchRandom = () => createRandom(deriveSeed(mapSeed, 'search'));
+    const searchSeed = deriveSeed(mapSeed, 'search');
+    const { space, start, end } = generateMap(mapType, size, mapSeed);
 
     return {
         mapType, size, mapIndex, mapSeed,
-        optimalCost: findPath(start, end, grid, 'dijkstra').cost,
-        solve: (algorithm) => findPath(start, end, grid, algorithm, { random: createSearchRandom() }),
-        run: (algorithm) => search(space, startIndex, endIndex, algorithm, { random: createSearchRandom() }).evaluated
+        optimalCost: searchTiles(space, start, end, 'dijkstra', searchSeed).cost,
+        solve: (algorithm) => searchTiles(space, start, end, algorithm, searchSeed),
+        run: (algorithm) => runSearch(space, start, end, algorithm, searchSeed)
     };
 }
 
 function createCampaignProblem(seed, level) {
     const mapSeed = deriveSeed(seed, 'campaign', level.id);
-    const plan = (algorithm) => planRoute(level, algorithm, { random: createRandom(deriveSeed(mapSeed, 'search')) });
+    const searchSeed = deriveSeed(mapSeed, 'search');
+    const planner = createPlanner(level);
 
     return {
         mapType: 'campaign', size: GRID_SIZE, mapIndex: level.id, mapSeed,
-        optimalCost: plan('astar').cost,
-        solve: (algorithm) => {
-            const { path, cost, stats } = plan(algorithm);
-            return { path, cost, ...stats };
-        },
-        run: (algorithm) => plan(algorithm).stats.evaluated
+        optimalCost: planner.solve('astar', searchSeed).cost,
+        solve: (algorithm) => planner.solve(algorithm, searchSeed),
+        run: (algorithm) => planner.run(algorithm, searchSeed)
     };
 }
 
@@ -101,12 +96,9 @@ function createProblemFactories({ seed, mapTypes, sizes, mapsPerCondition }) {
     });
 }
 
-/** Receives a value from every timed call, so the engine cannot skip the work as unused. */
-let sink = 0;
-
 function timeBatch(run, iterations) {
     const startTime = performance.now();
-    for (let i = 0; i < iterations; i++) sink += run();
+    for (let i = 0; i < iterations; i++) run();
     return performance.now() - startTime;
 }
 
@@ -117,11 +109,11 @@ function findBatchSize(run) {
     return iterations;
 }
 
-/** Lets the JavaScript engine compile and optimize the searches before anything is timed. */
+/** Lets the browser or Node compile and optimize the searches before anything is timed. */
 function warmUp(problem, algorithms) {
     for (const algorithm of algorithms) {
         const startTime = performance.now();
-        while (performance.now() - startTime < WARM_UP_MS) sink += problem.run(algorithm);
+        while (performance.now() - startTime < WARM_UP_MS) problem.run(algorithm);
     }
 }
 
@@ -152,19 +144,16 @@ function measureTimes(problem, algorithms, repeats, random) {
 
 function createRecord(problem, algorithm, timing) {
     const { mapType, size, mapIndex, mapSeed, optimalCost } = problem;
-    const result = problem.solve(algorithm);
-    const isSolved = result.cost !== Infinity;
+    const { cost, path, metrics } = problem.solve(algorithm);
+    const isSolved = cost !== Infinity;
 
     return {
         mapType, size, mapIndex, mapSeed, algorithm, isSolved,
         optimalCost,
-        cost: isSolved ? result.cost : null,
-        excessPct: isSolved ? ((result.cost - optimalCost) / optimalCost) * 100 : null,
-        steps: isSolved ? result.path.length - 1 : null,
-        evaluated: result.evaluated,
-        generated: result.generated,
-        peakFrontier: result.peakFrontier,
-        peakMemory: result.peakMemory,
+        cost: isSolved ? cost : null,
+        excessPct: isSolved ? ((cost - optimalCost) / optimalCost) * 100 : null,
+        steps: isSolved ? path.length - 1 : null,
+        ...metrics,
         timeMs: timing ? getMedian(timing.samples) : null,
         timeMinMs: timing ? Math.min(...timing.samples) : null,
         timeMaxMs: timing ? Math.max(...timing.samples) : null,

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { APP_VERSION } from '../js/config.js';
-import { PriorityQueue } from '../js/core/priority-queue.js';
-import { createRandom } from '../js/core/random.js';
 import { compareCondition, getConditions, summarizeCondition } from '../js/research/analysis.js';
 import { normalizeConfig, runBenchmark } from '../js/research/benchmark.js';
 import { createRecordsCsv, createSummaryCsv, createTestsCsv } from '../js/research/export.js';
@@ -26,14 +25,12 @@ test('the version in config.js matches package.json', () => {
     assert.equal(APP_VERSION, version);
 });
 
-test('priority queue sorts by priority, then by insertion order', () => {
-    const random = createRandom(1);
-    const entries = Array.from({ length: 500 }, (_, order) => ({ priority: Math.floor(random() * 20), order }));
-    const queue = new PriorityQueue();
-    entries.forEach((entry) => queue.enqueue(entry, entry.priority));
-    const actual = entries.map(() => queue.dequeue());
-    assert.deepEqual(actual, entries.toSorted((a, b) => a.priority - b.priority || a.order - b.order));
-    assert.equal(queue.dequeue(), undefined);
+/** Of the records in version 1.1.0, the last one with a JavaScript engine. */
+const EXPECTED_DIGEST = '0b11519a84377cceae37efe4daf1a35ec14a176b2a6de36577172b1bb9a7ed1f';
+
+test('results have not changed since version 1.1.0', () => {
+    const digest = createHash('sha256').update(JSON.stringify(run.records)).digest('hex');
+    assert.equal(digest, EXPECTED_DIGEST, 'Results changed. If that is intended, raise the version and update this digest.');
 });
 
 for (const type of GENERATED_MAP_TYPES) {

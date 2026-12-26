@@ -1,10 +1,10 @@
 /** Stored with research data. Raise it, here and in package.json, whenever results could change. */
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 /** Side length of the game's grids. The search engine itself accepts any size. */
 export const GRID_SIZE = 10;
 
-/** Terrain types. The value is the battery cost of driving onto the tile. */
+/** Terrain types. The value is the battery cost of driving onto the tile. Also in `engine/src/grid.rs`. */
 export const TERRAIN = Object.freeze({
     CRUST: 1,
     CRATER: 3,
@@ -19,7 +19,7 @@ export const TERRAIN_COLORS = Object.freeze({
     [TERRAIN.BOULDER]: '#111111'
 });
 
-/** Battery drain refunded by each battery collected. */
+/** Battery drain refunded by each battery collected. Also in `engine/src/planner.rs`. */
 export const BATTERY_BONUS = 10;
 
 export const MAX_CUSTOM_BATTERIES = 3;

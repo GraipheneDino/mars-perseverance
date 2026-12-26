@@ -18,6 +18,11 @@ export function createRandom(seed) {
     };
 }
 
+/** An unpredictable seed. */
+export function createRandomSeed() {
+    return Math.floor(Math.random() * 2 ** 32);
+}
+
 /** Combines any values into a seed (FNV-1a hash). */
 export function deriveSeed(...parts) {
     let hash = 0x811c9dc5;

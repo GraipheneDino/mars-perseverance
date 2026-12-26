@@ -19,8 +19,9 @@ npm run benchmark -- --seed study1 --maps random,maze --sizes 10,20,50 --count 1
 Every algorithm solves every map, so comparisons are paired. A *condition* is one combination of map
 type and size, and each condition is analyzed on its own.
 
-**Algorithms.** All six share one implementation of graph search and differ only in which waiting
-tile they expand next. All stop when they expand the goal and move in four directions.
+**Algorithms.** All six share one implementation of graph search, written in Rust and compiled to
+WebAssembly, and differ only in which waiting tile they expand next. All stop when they expand the
+goal and move in four directions.
 
 | Algorithm | Expands next | Guarantee |
 |---|---|---|
@@ -104,11 +105,15 @@ This was checked between Chrome and Node.js. Report all three, or share `run.jso
 If you change an algorithm or a map generator, raise the version in `js/config.js` and
 `package.json`. Results of different versions should not be mixed.
 
+Version 1.2.0 moved the engine from JavaScript to Rust. Every column except the times is identical to
+version 1.1.0, which was checked on 39,366 maps, searches, plans and records. Searches are
+2 to 8 times faster, so never compare times between the two.
+
 ## Limits
 
-- **Times are the weakest evidence.** They describe this JavaScript code on one machine. In two
-  identical runs in a row, median times differed by up to 6% on 50x50 maps and up to 29% on 20x20.
-  Prefer `evaluated` and `cost`. For timing studies, use larger maps, close other programs, and
+- **Times are the weakest evidence.** They describe this Rust code, compiled to WebAssembly, on one
+  machine. In two identical runs in a row, median times differed by up to 9% on 50x50 maps and up to
+  15% on 20x20. Prefer `evaluated` and `cost`. For timing studies, use larger maps, close other programs, and
   repeat the whole run.
 - **Small p-values are easy to get.** You can generate as many maps as you like, so almost any
   difference becomes significant. Judge the median difference and its interval, not only p.
@@ -158,9 +163,12 @@ a different answer.
 
 ## Extending
 
-- **Algorithm:** add its priority function to `js/core/pathfinding.js`, its names to
-  `js/research/metrics.js` and `js/data/algorithms.js`, and a color to `css/styles.css`.
-- **Map type:** add a generator to `js/research/map-generator.js` and a label to
-  `js/research/metrics.js`.
+Changes in `engine/` need a rebuild, which the README explains.
+
+- **Algorithm:** add it to `Algorithm` in `engine/src/search.rs` with its priority, to `ALGORITHMS` in
+  `js/core/pathfinding.js` in the same position, its names to `js/research/metrics.js` and
+  `js/data/algorithms.js`, and a color to `css/styles.css`.
+- **Map type:** add a generator to `engine/src/generator.rs`, its name to
+  `js/research/map-generator.js` in the same position, and a label to `js/research/metrics.js`.
 - **Metric:** add its field to `createRecord` in `js/research/benchmark.js` and describe it in
   `js/research/metrics.js`.
