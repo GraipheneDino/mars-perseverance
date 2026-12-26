@@ -1,5 +1,6 @@
 import { ALGORITHMS } from '../core/pathfinding.js';
 import { MAP_TYPES, normalizeConfig } from '../research/benchmark.js';
+import { DEFAULT_BOULDER_PCT } from '../research/map-generator.js';
 import { ALGORITHM_LABELS, MAP_TYPE_LABELS } from '../research/metrics.js';
 import { deleteRun, loadRuns, saveRun } from '../research/run-store.js';
 import { setRenderingEnabled } from '../scene/engine.js';
@@ -10,6 +11,7 @@ import { showToast } from './toast.js';
 
 const SIZES = [10, 20, 50, 100];
 const DEFAULT_SIZES = [10, 20, 50];
+const BOULDER_PCTS = [0, 10, 20, 25, 30, 35];
 
 const form = getElement('lab-form');
 const runButton = getElement('btn-lab-run');
@@ -41,6 +43,8 @@ function renderOptions() {
         createCheckbox('mapTypes', type, MAP_TYPE_LABELS[type], true)));
     getElement('lab-sizes').append(...SIZES.map((size) =>
         createCheckbox('sizes', size, `${size}×${size}`, DEFAULT_SIZES.includes(size))));
+    getElement('lab-boulder-pcts').append(...BOULDER_PCTS.map((percent) =>
+        createCheckbox('boulderPcts', percent, `${percent}%`, percent === DEFAULT_BOULDER_PCT)));
 }
 
 function readConfig() {
@@ -50,6 +54,7 @@ function readConfig() {
         algorithms: data.getAll('algorithms'),
         mapTypes: data.getAll('mapTypes'),
         sizes: data.getAll('sizes').map(Number),
+        boulderPcts: data.getAll('boulderPcts').map(Number),
         mapsPerCondition: data.get('mapsPerCondition') === '' ? NaN : Number(data.get('mapsPerCondition')),
         timingRepeats: data.get('timingRepeats') === '' ? NaN : Number(data.get('timingRepeats'))
     });

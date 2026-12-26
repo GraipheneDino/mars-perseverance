@@ -37,11 +37,12 @@ impl MapType {
 }
 
 /// Generates a solvable square map that starts at tile 0. Returns it with its end tile, or
-/// `None` if every attempt was unsolvable.
+/// `None` if every attempt was unsolvable. Only [`MapType::Random`] uses `boulder_percent`.
 pub fn generate(
     searcher: &mut Searcher,
     map_type: MapType,
     size: u32,
+    boulder_percent: u32,
     seed: u32,
 ) -> Option<(Grid, u32)> {
     let mut random = Random::new(seed);
@@ -51,7 +52,7 @@ pub fn generate(
     (0..MAX_ATTEMPTS).find_map(|_| {
         let mut grid = match map_type {
             MapType::Open => generate_open(size, &mut random),
-            MapType::Random => generate_random(size, &mut random),
+            MapType::Random => generate_random(size, boulder_percent, &mut random),
             MapType::Maze => generate_maze(size, &mut random),
             MapType::Dunes => generate_dunes(size, &mut random),
         };
@@ -85,12 +86,17 @@ fn generate_open(size: u32, random: &mut Random) -> Grid {
     fill(size, random, &[(CRUST, 0.85), (CRATER, 0.1), (SAND, 0.05)])
 }
 
-fn generate_random(size: u32, random: &mut Random) -> Grid {
-    fill(
-        size,
-        random,
-        &[(BOULDER, 0.25), (CRUST, 0.45), (CRATER, 0.15), (SAND, 0.15)],
-    )
+/// The other terrains share what the boulders leave, always in the same proportions.
+fn generate_random(size: u32, boulder_percent: u32, random: &mut Random) -> Grid {
+    let boulders = f64::from(boulder_percent) / 100.0;
+    let open = 1.0 - boulders;
+    let distribution = [
+        (BOULDER, boulders),
+        (CRUST, open * 0.6),
+        (CRATER, open * 0.2),
+        (SAND, open * 0.2),
+    ];
+    fill(size, random, &distribution)
 }
 
 /// Rooms sit on even rows and columns. Depth-first carving connects them all.
@@ -182,7 +188,7 @@ mod tests {
     #[test]
     fn maps_depend_only_on_the_seed() {
         for map_type in MapType::ALL {
-            let create = |seed| generate(&mut Searcher::default(), map_type, 15, seed);
+            let create = |seed| generate(&mut Searcher::default(), map_type, 15, 25, seed);
             assert!(create(7).is_some(), "{map_type:?}");
             assert_eq!(create(7), create(7), "{map_type:?}");
             assert_ne!(create(7), create(8), "{map_type:?}");
@@ -193,11 +199,25 @@ mod tests {
     fn every_size_works() {
         for map_type in MapType::ALL {
             for size in 5..40 {
-                let (grid, end) = generate(&mut Searcher::default(), map_type, size, size)
+                let (grid, end) = generate(&mut Searcher::default(), map_type, size, 25, size)
                     .unwrap_or_else(|| panic!("no {map_type:?} map of size {size}"));
                 assert_eq!(grid.costs.len(), (size * size) as usize);
                 assert_eq!(grid.costs[end as usize], CRUST);
             }
+        }
+    }
+
+    #[test]
+    fn boulders_follow_the_requested_share() {
+        for percent in [0, 10, 35] {
+            let (grid, _) = generate(&mut Searcher::default(), MapType::Random, 100, percent, 1)
+                .expect("a solvable map exists");
+            let boulders = grid.costs.iter().filter(|&&cost| cost == BOULDER).count();
+            // Of 10,000 tiles, so one percentage point is 100 tiles.
+            assert!(
+                boulders.abs_diff(percent as usize * 100) <= 200,
+                "{percent}%: {boulders}"
+            );
         }
     }
 }

@@ -3,7 +3,7 @@ import { ALGORITHMS, runSearch, searchTiles } from '../core/pathfinding.js';
 import { createRandom, deriveSeed, shuffle } from '../core/random.js';
 import { createPlanner } from '../core/route-planner.js';
 import { LEVELS } from '../data/levels.js';
-import { GENERATED_MAP_TYPES, generateMap } from './map-generator.js';
+import { DEFAULT_BOULDER_PCT, GENERATED_MAP_TYPES, generateMap } from './map-generator.js';
 
 /**
  * @typedef {object} BenchmarkConfig
@@ -11,14 +11,18 @@ import { GENERATED_MAP_TYPES, generateMap } from './map-generator.js';
  * @property {import('../core/pathfinding.js').Algorithm[]} algorithms
  * @property {string[]} mapTypes Any of MAP_TYPES.
  * @property {number[]} sizes Side lengths of the generated maps. Campaign sectors ignore this.
- * @property {number} mapsPerCondition Generated maps per combination of map type and size.
+ * @property {number[]} [boulderPcts] Percentages of boulders on the `random` maps.
+ * @property {number} mapsPerCondition Generated maps per condition: a combination of map type, size
+ *     and, for `random` maps, percentage of boulders.
  * @property {number} timingRepeats Timed batches per algorithm and map. 0 turns timing off.
  */
 
 export const MAP_TYPES = [...GENERATED_MAP_TYPES, 'campaign'];
-export const LIMITS = { size: [5, 200], mapsPerCondition: [1, 500], timingRepeats: [0, 50] };
 
-const SCHEMA_VERSION = 1;
+/** From about 40% boulders, hardly any large map is solvable. */
+export const LIMITS = { size: [5, 200], boulderPct: [0, 35], mapsPerCondition: [1, 500], timingRepeats: [0, 50] };
+
+const SCHEMA_VERSION = 2;
 
 /** Browsers round clocks to as much as 0.1 ms, so fast searches are timed in batches. */
 const MIN_BATCH_MS = 2;
@@ -37,14 +41,24 @@ function assertChoices(name, values, allowed) {
     if (unknown !== undefined) throw new Error(`Unknown value in ${name}: ${unknown}`);
 }
 
+function sortUnique(numbers) {
+    return [...new Set(numbers)].sort((a, b) => a - b);
+}
+
 /** Checks a config and returns it in a standard order, without duplicates. */
-export function normalizeConfig({ seed, algorithms, mapTypes, sizes, mapsPerCondition, timingRepeats }) {
+export function normalizeConfig({
+    seed, algorithms, mapTypes, sizes, boulderPcts = [DEFAULT_BOULDER_PCT], mapsPerCondition, timingRepeats
+}) {
     assertChoices('algorithms', algorithms, ALGORITHMS);
     assertChoices('mapTypes', mapTypes, MAP_TYPES);
     if (mapTypes.some((type) => type !== 'campaign') && sizes.length === 0) {
         throw new Error('Choose at least one of sizes.');
     }
+    if (mapTypes.includes('random') && boulderPcts.length === 0) {
+        throw new Error('Choose at least one boulder density.');
+    }
     sizes.forEach((size) => assertRange('size', size));
+    boulderPcts.forEach((boulderPct) => assertRange('boulderPct', boulderPct));
     assertRange('mapsPerCondition', mapsPerCondition);
     assertRange('timingRepeats', timingRepeats);
 
@@ -52,47 +66,75 @@ export function normalizeConfig({ seed, algorithms, mapTypes, sizes, mapsPerCond
         seed: String(seed),
         algorithms: ALGORITHMS.filter((algorithm) => algorithms.includes(algorithm)),
         mapTypes: MAP_TYPES.filter((type) => mapTypes.includes(type)),
-        sizes: [...new Set(sizes)].sort((a, b) => a - b),
+        sizes: sortUnique(sizes),
+        boulderPcts: sortUnique(boulderPcts),
         mapsPerCondition,
         timingRepeats
     };
 }
 
-/**
- * One map that every algorithm solves. `solve` returns the result, `run` only does the work
- * that is timed. Both use the same seed every time, so repeats are identical.
- */
-function createGeneratedProblem(seed, mapType, size, mapIndex) {
-    const mapSeed = deriveSeed(seed, mapType, size, mapIndex);
+/** @typedef {import('./analysis.js').Condition & { mapIndex: number, mapSeed: number }} MapId */
+
+/** @param {MapId} id */
+function createGeneratedProblem(id) {
+    const { mapType, size, boulderPct, mapSeed } = id;
     const searchSeed = deriveSeed(mapSeed, 'search');
-    const { space, start, end } = generateMap(mapType, size, mapSeed);
+    const { space, start, end } = generateMap(mapType, size, mapSeed, { boulderPct: boulderPct ?? undefined });
 
     return {
-        mapType, size, mapIndex, mapSeed,
+        ...id, space, start, end, waypoint: null, batteries: [],
         optimalCost: searchTiles(space, start, end, 'dijkstra', searchSeed).cost,
         solve: (algorithm) => searchTiles(space, start, end, algorithm, searchSeed),
         run: (algorithm) => runSearch(space, start, end, algorithm, searchSeed)
     };
 }
 
-function createCampaignProblem(seed, level) {
-    const mapSeed = deriveSeed(seed, 'campaign', level.id);
-    const searchSeed = deriveSeed(mapSeed, 'search');
-    const planner = createPlanner(level);
+/** @param {MapId} id */
+function createCampaignProblem(id) {
+    const searchSeed = deriveSeed(id.mapSeed, 'search');
+    const { run, solve, ...map } = createPlanner(LEVELS.find((level) => level.id === id.mapIndex));
 
     return {
-        mapType: 'campaign', size: GRID_SIZE, mapIndex: level.id, mapSeed,
-        optimalCost: planner.solve('astar', searchSeed).cost,
-        solve: (algorithm) => planner.solve(algorithm, searchSeed),
-        run: (algorithm) => planner.run(algorithm, searchSeed)
+        ...id, ...map,
+        optimalCost: solve('astar', searchSeed).cost,
+        solve: (algorithm) => solve(algorithm, searchSeed),
+        run: (algorithm) => run(algorithm, searchSeed)
     };
 }
 
-function createProblemFactories({ seed, mapTypes, sizes, mapsPerCondition }) {
+/**
+ * One map that every algorithm solves. `solve` returns the result, `run` only does the work
+ * that is timed. Both use the same seed every time, so repeats are identical.
+ *
+ * @param {MapId} id Fields of a benchmark record are enough to recreate its map.
+ */
+export function createProblem({ mapType, size, boulderPct, mapIndex, mapSeed }) {
+    const id = { mapType, size, boulderPct, mapIndex, mapSeed };
+    return mapType === 'campaign' ? createCampaignProblem(id) : createGeneratedProblem(id);
+}
+
+/** @returns {import('./analysis.js').Condition[]} */
+function createConditions({ mapTypes, sizes, boulderPcts }) {
     return mapTypes.flatMap((mapType) => {
-        if (mapType === 'campaign') return LEVELS.map((level) => () => createCampaignProblem(seed, level));
-        return sizes.flatMap((size) => Array.from({ length: mapsPerCondition }, (_, index) =>
-            () => createGeneratedProblem(seed, mapType, size, index + 1)));
+        if (mapType === 'campaign') return [{ mapType, size: GRID_SIZE, boulderPct: null }];
+        const choices = mapType === 'random' ? boulderPcts : [null];
+        return sizes.flatMap((size) => choices.map((boulderPct) => ({ mapType, size, boulderPct })));
+    });
+}
+
+/** Identifies every map of a run. Maps that differ only in boulder density share their seed. */
+function createMapIds(config) {
+    const generatedIndices = Array.from({ length: config.mapsPerCondition }, (_, index) => index + 1);
+    return createConditions(config).flatMap((condition) => {
+        const { mapType, size } = condition;
+        if (mapType === 'campaign') {
+            return LEVELS.map(({ id }) => ({
+                ...condition, mapIndex: id, mapSeed: deriveSeed(config.seed, mapType, id)
+            }));
+        }
+        return generatedIndices.map((mapIndex) => ({
+            ...condition, mapIndex, mapSeed: deriveSeed(config.seed, mapType, size, mapIndex)
+        }));
     });
 }
 
@@ -143,12 +185,12 @@ function measureTimes(problem, algorithms, repeats, random) {
 }
 
 function createRecord(problem, algorithm, timing) {
-    const { mapType, size, mapIndex, mapSeed, optimalCost } = problem;
+    const { mapType, size, boulderPct, mapIndex, mapSeed, optimalCost } = problem;
     const { cost, path, metrics } = problem.solve(algorithm);
     const isSolved = cost !== Infinity;
 
     return {
-        mapType, size, mapIndex, mapSeed, algorithm, isSolved,
+        mapType, size, boulderPct, mapIndex, mapSeed, algorithm, isSolved,
         optimalCost,
         cost: isSolved ? cost : null,
         excessPct: isSolved ? ((cost - optimalCost) / optimalCost) * 100 : null,
@@ -190,20 +232,21 @@ export function runBenchmark(userConfig, { environment = {}, onProgress } = {}) 
     const random = createRandom(deriveSeed(seed, 'order'));
 
     // Shuffled, so that a slow moment does not hit a single map type or size.
-    const factories = shuffle(createProblemFactories(config), random);
+    const mapIds = shuffle(createMapIds(config), random);
     const records = [];
 
-    factories.forEach((createProblem, index) => {
-        const problem = createProblem();
+    mapIds.forEach((mapId, index) => {
+        const problem = createProblem(mapId);
         if (timingRepeats > 0 && index === 0) warmUp(problem, algorithms);
         const timings = timingRepeats > 0 ? measureTimes(problem, algorithms, timingRepeats, random) : null;
         algorithms.forEach((algorithm) => records.push(createRecord(problem, algorithm, timings?.get(algorithm))));
-        onProgress?.(index + 1, factories.length);
+        onProgress?.(index + 1, mapIds.length);
     });
 
     records.sort((a, b) =>
         MAP_TYPES.indexOf(a.mapType) - MAP_TYPES.indexOf(b.mapType)
         || a.size - b.size
+        || a.boulderPct - b.boulderPct
         || a.mapIndex - b.mapIndex
         || ALGORITHMS.indexOf(a.algorithm) - ALGORITHMS.indexOf(b.algorithm));
 

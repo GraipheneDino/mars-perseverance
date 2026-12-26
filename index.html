@@ -281,6 +281,11 @@
                                 <div id="lab-sizes" class="grid grid-cols-2"></div>
                                 <p class="lab-hint">Campaign sectors are always 10×10.</p>
                             </fieldset>
+                            <fieldset>
+                                <legend class="lab-heading">Boulder density</legend>
+                                <div id="lab-boulder-pcts" class="grid grid-cols-2"></div>
+                                <p class="lab-hint">Only for random boulders. Choose several to compare them.</p>
+                            </fieldset>
                             <label class="block"><span class="lab-heading">Maps per type and size</span>
                                 <input type="number" name="mapsPerCondition" value="30" min="1" max="500" required class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></label>
                             <label class="block"><span class="lab-heading">Timing repeats (0 = off)</span>
@@ -308,6 +313,7 @@
                         <div class="flex flex-wrap items-end gap-3">
                             <label><span class="lab-heading">Map type</span><select id="lab-map" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
                             <label><span class="lab-heading">Size</span><select id="lab-size" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
+                            <label id="lab-boulder-field" hidden><span class="lab-heading">Boulders</span><select id="lab-boulder-pct" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
                             <label><span class="lab-heading">Metric</span><select id="lab-metric" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
                         </div>
 
@@ -315,6 +321,11 @@
                             <h3 class="text-lg font-bold text-white">Summary</h3>
                             <p id="lab-condition" class="lab-hint mb-2"></p>
                             <div class="overflow-x-auto"><table id="lab-summary" class="lab-table"></table></div>
+                        </section>
+
+                        <section id="lab-density-section" class="glass-panel rounded-lg p-4" hidden>
+                            <h3 id="lab-density-title" class="text-lg font-bold text-white mb-2"></h3>
+                            <div id="lab-density" class="chart"></div>
                         </section>
 
                         <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -328,9 +339,21 @@
                             </section>
                         </div>
 
+                        <section class="glass-panel rounded-lg p-4">
+                            <h3 class="text-lg font-bold text-white">Map viewer</h3>
+                            <p class="lab-hint mb-3">One map, as each algorithm solved it. Maps where the algorithms differ most in the chosen metric come first, so the first ones are not typical.</p>
+                            <p id="lab-maps-campaign-hint" class="lab-hint mb-3" hidden>In campaign sectors, the tint shows the searches behind the chosen route. The number of tiles covers every combination the planner tried.</p>
+                            <div class="flex flex-wrap items-end gap-3 mb-3">
+                                <label class="min-w-0"><span class="lab-heading">Map</span><select id="lab-map-index" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
+                                <button type="button" id="btn-lab-figure" class="lab-export">Save as image (PNG)</button>
+                            </div>
+                            <div id="lab-maps-legend" class="chart-legend text-sm text-slate-400"></div>
+                            <div id="lab-maps" class="lab-maps"></div>
+                        </section>
+
                         <section id="lab-tests-section" class="glass-panel rounded-lg p-4">
                             <h3 class="text-lg font-bold text-white">Pairwise tests</h3>
-                            <p class="lab-hint mb-2">Wilcoxon signed-rank test on the same maps, with Holm's correction. Effect size runs from −1 (first always lower) to 1 (first always higher).</p>
+                            <p class="lab-hint mb-2">Wilcoxon signed-rank test on the same maps, with Holm's correction. The percentage is the median difference relative to the second algorithm. Effect size runs from −1 (first always lower) to 1 (first always higher).</p>
                             <div class="overflow-x-auto"><table id="lab-tests" class="lab-table"></table></div>
                         </section>
 

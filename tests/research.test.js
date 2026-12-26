@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { APP_VERSION } from '../js/config.js';
-import { compareCondition, getConditions, summarizeCondition } from '../js/research/analysis.js';
-import { normalizeConfig, runBenchmark } from '../js/research/benchmark.js';
+import { compareCondition, getConditions, selectRecords, summarizeCondition } from '../js/research/analysis.js';
+import { createProblem, normalizeConfig, runBenchmark } from '../js/research/benchmark.js';
 import { createRecordsCsv, createSummaryCsv, createTestsCsv } from '../js/research/export.js';
 import { GENERATED_MAP_TYPES, generateMap } from '../js/research/map-generator.js';
 import { adjustHolm, summarize, testPairs } from '../js/research/statistics.js';
@@ -29,7 +29,8 @@ test('the version in config.js matches package.json', () => {
 const EXPECTED_DIGEST = '0b11519a84377cceae37efe4daf1a35ec14a176b2a6de36577172b1bb9a7ed1f';
 
 test('results have not changed since version 1.1.0', () => {
-    const digest = createHash('sha256').update(JSON.stringify(run.records)).digest('hex');
+    const records = run.records.map(({ boulderPct, ...record }) => record); // Added in version 1.3.0.
+    const digest = createHash('sha256').update(JSON.stringify(records)).digest('hex');
     assert.equal(digest, EXPECTED_DIGEST, 'Results changed. If that is intended, raise the version and update this digest.');
 });
 
@@ -55,6 +56,32 @@ test('every algorithm sees every map, and none beats the optimum', () => {
     }
 });
 
+test('boulder density is a condition of random maps only', () => {
+    const mixed = runBenchmark({ ...CONFIG, mapTypes: ['open', 'random'], sizes: [21], boulderPcts: [35, 0, 25] });
+    assert.deepEqual(getConditions(mixed).map(({ mapType, boulderPct }) => [mapType, boulderPct]),
+        [['open', null], ['random', 0], ['random', 25], ['random', 35]]);
+    const at25 = { mapType: 'random', size: 21, boulderPct: 25 };
+    assert.deepEqual(selectRecords(mixed, at25), selectRecords(run, at25));
+});
+
+test('a record is enough to recreate its map and result', () => {
+    for (const record of run.records) {
+        const { cost, metrics } = createProblem(record).solve(record.algorithm);
+        assert.equal(cost, record.cost ?? Infinity);
+        assert.equal(metrics.evaluated, record.evaluated);
+    }
+});
+
+test('relative differences compare with the second algorithm', () => {
+    const records = [[50, 100], [30, 40], [90, 100]].flatMap(([a, b], mapIndex) => [
+        { mapType: 'open', size: 10, boulderPct: null, mapIndex, algorithm: 'astar', evaluated: a },
+        { mapType: 'open', size: 10, boulderPct: null, mapIndex, algorithm: 'dijkstra', evaluated: b }
+    ]);
+    const [comparison] = compareCondition({ config: { algorithms: ['astar', 'dijkstra'] }, records },
+        { mapType: 'open', size: 10, boulderPct: null }, 'evaluated');
+    assert.equal(comparison.medianDifferencePct, -25);
+});
+
 test('BFS always finds the fewest steps', () => {
     const generated = run.records.filter(({ mapType }) => mapType !== 'campaign');
     const bfs = new Map(generated.filter(({ algorithm }) => algorithm === 'bfs').map((r) => [r.mapSeed, r.steps]));
@@ -73,6 +100,8 @@ test('invalid configs are rejected', () => {
     assert.throws(() => normalizeConfig({ ...CONFIG, algorithms: ['teleport'] }), /Unknown value/);
     assert.throws(() => normalizeConfig({ ...CONFIG, sizes: [2] }), /from 5 to 200/);
     assert.throws(() => normalizeConfig({ ...CONFIG, mapsPerCondition: NaN }), /whole number/);
+    assert.throws(() => normalizeConfig({ ...CONFIG, boulderPcts: [40] }), /from 0 to 35/);
+    assert.throws(() => normalizeConfig({ ...CONFIG, boulderPcts: [] }), /boulder density/);
 });
 
 /** Reference values from SciPy 1.17 (see docs/RESEARCH.md). */
@@ -99,7 +128,7 @@ test('Holm correction is monotonic and capped', () => {
 });
 
 test('identical algorithms show no difference', () => {
-    const comparison = compareCondition(run, { mapType: 'open', size: 10 }, 'cost').find(({ a, b }) => a === 'astar' && b === 'dijkstra');
+    const comparison = compareCondition(run, { mapType: 'open', size: 10, boulderPct: null }, 'cost').find(({ a, b }) => a === 'astar' && b === 'dijkstra');
     assert.deepEqual([comparison.pAdjusted, comparison.effect, comparison.nDifferent], [1, 0, 0]);
 });
 
@@ -118,5 +147,5 @@ test('exports have one header and complete rows', () => {
         assert.ok(body.every((row) => row.length === header.length));
         assert.ok(!/NaN|undefined|Infinity/.test(csv));
     }
-    assert.equal(summarizeCondition(run, { mapType: 'maze', size: 21 }, 'cost')[0].nSolved, 8);
+    assert.equal(summarizeCondition(run, { mapType: 'maze', size: 21, boulderPct: null }, 'cost')[0].nSolved, 8);
 });

@@ -165,10 +165,11 @@ pub extern "C" fn plan_route(
 /// Generates a map in the grid buffer, which must have been resized to `size`. The start is
 /// tile 0. Returns the end tile, or `NO_TILE` if no solvable map was found.
 #[unsafe(no_mangle)]
-pub extern "C" fn generate_map(map_type: u32, size: u32, seed: u32) -> u32 {
+pub extern "C" fn generate_map(map_type: u32, size: u32, boulder_percent: u32, seed: u32) -> u32 {
     with_engine(|engine| {
         let map_type = get_map_type(map_type);
-        let generated = generator::generate(&mut engine.searcher, map_type, size, seed);
+        let generated =
+            generator::generate(&mut engine.searcher, map_type, size, boulder_percent, seed);
         generated.map_or(NO_TILE, |(grid, end)| {
             // Copied, so that the pointer from `resize_grid` stays valid.
             engine.grid.costs.copy_from_slice(&grid.costs);

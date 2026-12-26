@@ -3,17 +3,20 @@ import { EXPORTS } from '../research/export.js';
 import { ALGORITHM_LABELS, MAP_TYPE_LABELS, METRICS } from '../research/metrics.js';
 import { drawLabeledScatter, drawLineChart, formatNumber } from './charts.js';
 import { getElement } from './dom.js';
+import { initLabMaps, renderMaps } from './lab-maps.js';
 
 const SIGNIFICANCE_LEVEL = 0.05;
 
 const mapSelect = getElement('lab-map');
 const sizeSelect = getElement('lab-size');
+const boulderSelect = getElement('lab-boulder-pct');
 const metricSelect = getElement('lab-metric');
 
 /** @type {import('../research/analysis.js').Run | null} */
 let run = null;
 
 const formatSize = (size) => `${size}×${size}`;
+const formatPercent = (percent) => `${percent}%`;
 const getMetric = (key) => METRICS.find((metric) => metric.key === key);
 const getAxisLabel = ({ label, unit }) => (unit ? `${label} (${unit})` : label);
 
@@ -75,37 +78,69 @@ function renderTests(condition, metric) {
         `${ALGORITHM_LABELS[row.a]} vs ${ALGORITHM_LABELS[row.b]}`,
         String(row.nPairs),
         formatNumber(row.medianDifference, metric.digits),
+        row.medianDifferencePct === null ? '–' : `${formatNumber(row.medianDifferencePct, 1)}%`,
         row.effect.toFixed(2),
         formatP(row.pAdjusted),
         getVerdict(row)
     ]);
     renderTable(getElement('lab-tests'),
-        ['Comparison', 'Maps', 'Median difference', 'Effect size', 'Adjusted p', 'Result'], rows);
+        ['Comparison', 'Maps', 'Median difference', 'In percent', 'Effect size', 'Adjusted p', 'Result'], rows);
     getElement('lab-tests-section').hidden = rows.length === 0;
 }
 
-function renderScaling(mapType, metric) {
-    const sizes = getConditions(run).filter((condition) => condition.mapType === mapType).map(({ size }) => size);
-    const container = getElement('lab-scaling');
-    getElement('lab-scaling-title').textContent = `${metric.label} by map size`;
-
-    if (sizes.length < 2) {
-        container.textContent = 'Run at least two map sizes to see how the algorithms scale.';
-        return;
-    }
-    const medians = sizes.map((size) => summarizeCondition(run, { mapType, size }, metric.key));
+/**
+ * Draws the median of a metric against one property of the condition, with the others fixed.
+ *
+ * @param {HTMLElement} container
+ * @param {import('../research/analysis.js').Condition[]} conditions
+ * @param {'size' | 'boulderPct'} key
+ */
+function renderTrend(container, conditions, key, metric, { title, xLabel, formatX }) {
+    const medians = conditions.map((condition) => summarizeCondition(run, condition, metric.key));
     drawLineChart(container, {
-        title: `Median ${metric.label.toLowerCase()} by map size`,
+        title,
         series: run.config.algorithms.map((algorithm, index) => ({
             id: algorithm,
             name: ALGORITHM_LABELS[algorithm],
-            points: sizes.map((size, i) => ({ x: size, y: medians[i][index].median })).filter(({ y }) => y !== null)
+            points: conditions
+                .map((condition, i) => ({ x: condition[key], y: medians[i][index].median }))
+                .filter(({ y }) => y !== null)
         })),
-        xLabel: 'Map size (tiles per side)',
+        xLabel,
         yLabel: `Median ${getAxisLabel(metric).toLowerCase()}`,
         isLog: metric.isLog,
-        formatX: formatSize,
+        formatX,
         formatY: (value) => `${formatNumber(value, metric.digits)} ${metric.unit}`.trim()
+    });
+}
+
+function renderScaling({ mapType, boulderPct }, metric) {
+    const conditions = getConditions(run).filter((other) => other.mapType === mapType && other.boulderPct === boulderPct);
+    const container = getElement('lab-scaling');
+    getElement('lab-scaling-title').textContent = `${metric.label} by map size`;
+
+    if (conditions.length < 2) {
+        container.textContent = 'Run at least two map sizes to see how the algorithms scale.';
+        return;
+    }
+    renderTrend(container, conditions, 'size', metric, {
+        title: `Median ${metric.label.toLowerCase()} by map size`,
+        xLabel: 'Map size (tiles per side)',
+        formatX: formatSize
+    });
+}
+
+function renderDensity({ mapType, size }, metric) {
+    const conditions = getConditions(run).filter((other) => other.mapType === mapType && other.size === size);
+    const section = getElement('lab-density-section');
+    section.hidden = conditions.length < 2;
+    if (section.hidden) return;
+
+    getElement('lab-density-title').textContent = `${metric.label} by boulder density, ${formatSize(size)}`;
+    renderTrend(getElement('lab-density'), conditions, 'boulderPct', metric, {
+        title: `Median ${metric.label.toLowerCase()} by boulder density`,
+        xLabel: 'Boulders (% of tiles)',
+        formatX: formatPercent
     });
 }
 
@@ -125,19 +160,38 @@ function renderTradeOff(condition) {
     });
 }
 
-function render() {
+/** Offers only the sizes and densities that the run has for the chosen map type. */
+function readCondition() {
     const mapType = mapSelect.value;
-    const sizes = getConditions(run).filter((condition) => condition.mapType === mapType).map(({ size }) => size);
-    setOptions(sizeSelect, sizes.map((size) => ({ value: size, label: formatSize(size) })));
+    const conditions = getConditions(run).filter((condition) => condition.mapType === mapType);
+    const getChoices = (key) => [...new Set(conditions.map((condition) => condition[key]))];
 
-    const condition = { mapType, size: Number(sizeSelect.value) };
+    setOptions(sizeSelect, getChoices('size').map((size) => ({ value: size, label: formatSize(size) })));
+    const boulderPcts = getChoices('boulderPct').filter((percent) => percent !== null);
+    getElement('lab-boulder-field').hidden = boulderPcts.length === 0;
+    if (boulderPcts.length > 0) {
+        setOptions(boulderSelect, boulderPcts.map((percent) => ({ value: percent, label: formatPercent(percent) })));
+    }
+    return {
+        mapType,
+        size: Number(sizeSelect.value),
+        boulderPct: boulderPcts.length > 0 ? Number(boulderSelect.value) : null
+    };
+}
+
+function render() {
+    const condition = readCondition();
+    const { mapType, size, boulderPct } = condition;
     const metric = getMetric(metricSelect.value);
+    const density = boulderPct === null ? '' : ` with ${formatPercent(boulderPct)} boulders`;
     getElement('lab-condition').textContent =
-        `${metric.label}, ${MAP_TYPE_LABELS[mapType]}, ${formatSize(condition.size)}. Lower is better.`;
+        `${metric.label}, ${MAP_TYPE_LABELS[mapType]}, ${formatSize(size)}${density}. Lower is better.`;
 
     renderSummary(condition, metric);
-    renderScaling(mapType, metric);
+    renderDensity(condition, metric);
+    renderScaling(condition, metric);
     renderTradeOff(condition);
+    renderMaps(run, condition, metric);
     renderTests(condition, metric);
 }
 
@@ -175,7 +229,8 @@ export function getShownRunId() {
 }
 
 export function initLabResults() {
-    [mapSelect, sizeSelect, metricSelect].forEach((select) => select.addEventListener('change', render));
+    [mapSelect, sizeSelect, boulderSelect, metricSelect].forEach((select) => select.addEventListener('change', render));
+    initLabMaps(download);
     getElement('lab-exports').addEventListener('click', ({ target }) => {
         const name = target.closest('button')?.dataset.export;
         if (name) download(name, EXPORTS[name](run));

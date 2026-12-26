@@ -47,10 +47,10 @@ export function loadBatteries(tiles) {
 }
 
 /** @returns {{ space: SearchSpace, end: number } | null} Null if no solvable map was found. */
-export function generateSpace(typeIndex, size, seed) {
+export function generateSpace(typeIndex, size, boulderPct, seed) {
     loadedSpace = null;
     const pointer = engine.resize_grid(size, size);
-    const end = engine.generate_map(typeIndex, size, seed) >>> 0;
+    const end = engine.generate_map(typeIndex, size, boulderPct, seed) >>> 0;
     if (end === NO_TILE) return null;
 
     loadedSpace = { rows: size, cols: size, costs: viewCosts(pointer, size * size).slice() };

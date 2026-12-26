@@ -1,5 +1,5 @@
 /** Stored with research data. Raise it, here and in package.json, whenever results could change. */
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 /** Side length of the game's grids. The search engine itself accepts any size. */
 export const GRID_SIZE = 10;

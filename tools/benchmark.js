@@ -16,7 +16,8 @@ const HELP = `Usage: npm run benchmark -- [options]
   --algorithms <list>   ${ALGORITHMS.join(',')} (default: all)
   --maps <list>         ${MAP_TYPES.join(',')} (default: all)
   --sizes <list>        Side lengths of generated maps (default: 10,20,50)
-  --count <number>      Generated maps per map type and size (default: 30)
+  --boulders <list>     Percentages of boulders on random maps, 0 to 35 (default: 25)
+  --count <number>      Generated maps per map type, size and boulder percentage (default: 30)
   --repeats <number>    Timed batches per algorithm and map, 0 = no timing (default: 5)
   --out <folder>        New folder for the results (default: results/<date and time>)
   --help                Show this text
@@ -28,6 +29,7 @@ const { values: options } = parseArgs({
         algorithms: { type: 'string', default: ALGORITHMS.join(',') },
         maps: { type: 'string', default: MAP_TYPES.join(',') },
         sizes: { type: 'string', default: '10,20,50' },
+        boulders: { type: 'string', default: '25' },
         count: { type: 'string', default: '30' },
         repeats: { type: 'string', default: '5' },
         out: { type: 'string' },
@@ -50,6 +52,7 @@ function main() {
         algorithms: options.algorithms.split(','),
         mapTypes: options.maps.split(','),
         sizes: options.sizes.split(',').map(Number),
+        boulderPcts: options.boulders.split(',').map(Number),
         mapsPerCondition: Number(options.count),
         timingRepeats: Number(options.repeats)
     }, {

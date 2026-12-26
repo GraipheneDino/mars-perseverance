@@ -17,25 +17,30 @@ import { engine, loadBatteries, loadSpace, NO_TILE, readOutput } from './wasm.js
  */
 
 /**
- * Prepares a level for planning. `run` plans without returning anything, so that benchmarks can
- * time it. `solve` returns the plan, with tile numbers instead of positions.
+ * Prepares a level for planning, with tile numbers instead of positions. `run` plans without
+ * returning the plan, so that benchmarks can time it. `solve` returns it.
  *
  * @param {Level} level
  */
-export function createPlanner({ grid, start, end, waypoint, batteries = [] }) {
-    const space = createSearchSpace(grid);
-    const startTile = toTile(start, space);
-    const endTile = toTile(end, space);
-    const waypointTile = waypoint ? toTile(waypoint, space) : NO_TILE;
-    const batteryTiles = batteries.map((battery) => toTile(battery, space));
+export function createPlanner(level) {
+    const space = createSearchSpace(level.grid);
+    const start = toTile(level.start, space);
+    const end = toTile(level.end, space);
+    const waypoint = level.waypoint ? toTile(level.waypoint, space) : NO_TILE;
+    const batteries = (level.batteries ?? []).map((battery) => toTile(battery, space));
 
     function run(algorithm, seed) {
         loadSpace(space);
-        loadBatteries(batteryTiles);
-        return engine.plan_route(startTile, endTile, waypointTile, getAlgorithmIndex(algorithm), seed);
+        loadBatteries(batteries);
+        return engine.plan_route(start, end, waypoint, getAlgorithmIndex(algorithm), seed);
     }
 
-    return { space, run, solve: (algorithm, seed) => readOutput(run(algorithm, seed)) };
+    return {
+        space, start, end, batteries,
+        waypoint: level.waypoint ? waypoint : null,
+        run,
+        solve: (algorithm, seed) => readOutput(run(algorithm, seed))
+    };
 }
 
 /**

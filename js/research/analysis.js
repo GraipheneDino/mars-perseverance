@@ -3,20 +3,31 @@ import { adjustHolm, summarize, testPairs } from './statistics.js';
 
 /** @typedef {ReturnType<typeof import('./benchmark.js').runBenchmark>} Run */
 
+/**
+ * @typedef {object} Condition Maps that are analyzed together.
+ * @property {string} mapType
+ * @property {number} size
+ * @property {number | null} boulderPct Null for map types without this setting.
+ */
+
 /** Metrics that the run measured. Time is missing if timing was off. */
 export function getAvailableMetrics(run) {
     return METRICS.filter(({ key }) => key !== 'timeMs' || run.config.timingRepeats > 0);
 }
 
-/** Combinations of map type and size in a run. Each is analyzed on its own. */
+/** @returns {Condition[]} */
 export function getConditions(run) {
     const conditions = new Map();
-    for (const { mapType, size } of run.records) conditions.set(`${mapType}|${size}`, { mapType, size });
+    for (const { mapType, size, boulderPct } of run.records) {
+        conditions.set(`${mapType}|${size}|${boulderPct}`, { mapType, size, boulderPct });
+    }
     return [...conditions.values()];
 }
 
-function selectRecords(run, { mapType, size }) {
-    return run.records.filter((record) => record.mapType === mapType && record.size === size);
+/** @param {Condition} condition */
+export function selectRecords(run, { mapType, size, boulderPct }) {
+    return run.records.filter((record) =>
+        record.mapType === mapType && record.size === size && record.boulderPct === boulderPct);
 }
 
 /** Statistics of one metric per algorithm. Maps that an algorithm failed to solve are left out. */
@@ -53,7 +64,11 @@ export function compareCondition(run, condition, metricKey) {
                 .filter(([mapIndex]) => bValues.has(mapIndex))
                 .map(([mapIndex, value]) => [value, bValues.get(mapIndex)]);
             const medianDifference = summarize(pairs.map(([x, y]) => x - y)).median;
-            return { a, b, medianDifference, ...testPairs(pairs) };
+            // Relative to b, so it is undefined if b is ever zero.
+            const medianDifferencePct = pairs.some(([, y]) => y === 0)
+                ? null
+                : summarize(pairs.map(([x, y]) => ((x - y) / Math.abs(y)) * 100)).median;
+            return { a, b, medianDifference, medianDifferencePct, ...testPairs(pairs) };
         }));
 
     const adjusted = adjustHolm(comparisons.map(({ p }) => p));

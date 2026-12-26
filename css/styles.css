@@ -72,6 +72,10 @@ body, html {
 .lab-saved-run:hover { background-color: #1f2833; }
 .lab-export { padding: 8px 16px; border: 1px solid #45a29e; border-radius: 4px; color: #66fcf1; font-size: 14px; font-weight: 600; }
 .lab-export:hover { background-color: rgba(69, 162, 158, 0.2); }
+.lab-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; color: #94a3b8; font-size: 14px; }
+.lab-maps strong { color: #ffffff; }
+.lab-map-canvas { width: 100%; margin-bottom: 6px; border-radius: 4px; }
+.lab-swatch { width: 12px; height: 12px; border: 1px solid #64748b; border-radius: 2px; }
 
 .lab-table { width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lab-table th, .lab-table td { padding: 6px 12px; border-bottom: 1px solid #1f2833; text-align: right; }
