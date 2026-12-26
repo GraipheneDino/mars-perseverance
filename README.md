@@ -4,6 +4,13 @@ A 3D puzzle game about pathfinding. Draw a route for the rover across a 10x10 Ma
 compare its battery drain with A*, Dijkstra, Greedy BFS, BFS, DFS or a random walk. It also has a
 2D algorithm simulator, a level builder and a garage of rover skins.
 
+## Controls
+
+Drag from the rover to draw, or use the arrow keys. Drag back (or press Backspace) to undo, and
+continue an unfinished path from its last tile. Drag the background to orbit; scroll or pinch to
+zoom. Efficiency compares your battery drain with the best possible route, and 80% unlocks the
+next sector.
+
 ## Running
 
 The app uses ES modules, which browsers only load over HTTP, so opening `index.html` directly from
@@ -40,4 +47,5 @@ tests/          Unit tests for js/core
   to `tests/route-planner.test.js`.
 - **Add a rover skin:** add it to `js/data/rover-skins.js` and add its builder at the same index in
   `js/scene/rover-model.js`.
-- **Keep unlocked sectors between visits:** set `RESTORE_PROGRESS` to `true` in `js/config.js`.
+- **Change the score needed to unlock a sector:** edit `PASSING_SCORE` in `js/config.js`.
+- **Start fresh on every visit:** set `RESTORE_PROGRESS` to `false` in `js/config.js`.

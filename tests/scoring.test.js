@@ -13,6 +13,8 @@ test('score compares the AI with the player', () => {
     assert.equal(calculateScore(20, 10), 200);
 });
 
-test('equal costs score 100 even when both are zero', () => {
-    assert.equal(calculateScore(0, 0), 100);
+test('batteries never let a worse route score higher', () => {
+    const scores = [-12, -2, 0, 8, 18].map((playerCost) => calculateScore(-12, playerCost, 3));
+    assert.equal(scores[0], 100);
+    scores.slice(1).forEach((score, i) => assert.ok(score > 0 && score < scores[i]));
 });

@@ -22,18 +22,19 @@ let cells = [];
 let currentMap = LEARN_MAPS[0];
 let currentAlgorithm = 'astar';
 
-function getTerrainClass(cost) {
-    if (cost === TERRAIN.SAND) return 'learn-sand';
-    if (cost === TERRAIN.BOULDER) return 'learn-boulder';
-    return 'learn-crust';
-}
+const TERRAIN_CLASSES = {
+    [TERRAIN.CRUST]: 'learn-crust',
+    [TERRAIN.CRATER]: 'learn-crater',
+    [TERRAIN.SAND]: 'learn-sand',
+    [TERRAIN.BOULDER]: 'learn-boulder'
+};
 
 function renderMap() {
     cells = createGridCells(
         getElement('learn-grid'),
         'learn-cell flex items-center justify-center text-xs md:text-sm'
     );
-    cells.forEach((row, r) => row.forEach((cell, c) => cell.classList.add(getTerrainClass(currentMap[r][c]))));
+    cells.forEach((row, r) => row.forEach((cell, c) => cell.classList.add(TERRAIN_CLASSES[currentMap[r][c]])));
     cells[LEARN_START.r][LEARN_START.c].textContent = '🚙';
     cells[LEARN_END.r][LEARN_END.c].textContent = '🚩';
 }

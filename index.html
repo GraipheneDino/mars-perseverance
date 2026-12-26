@@ -39,7 +39,7 @@
         <!-- Header & Navbar -->
         <header class="glass-panel px-4 py-3 flex flex-col md:flex-row justify-between items-center interactive-ui border-b border-[#45a29e]/30 gap-3 md:gap-0">
             <div class="flex items-center gap-3">
-                <span class="text-3xl" aria-hidden="true">🪐</span>
+                <span class="brand-icon text-3xl" aria-hidden="true">🪐</span>
                 <div>
                     <h1 class="text-xl md:text-2xl font-bold text-[#66fcf1] tracking-widest uppercase">Mars Perseverance Rover</h1>
                     <p class="text-[10px] md:text-xs text-[#45a29e] font-semibold tracking-wider">ARES MISSION CONTROL</p>
@@ -47,7 +47,7 @@
             </div>
 
             <!-- Navigation -->
-            <nav class="flex gap-4 md:gap-6 flex-wrap justify-center">
+            <nav id="main-nav" class="flex gap-4 md:gap-6 flex-wrap justify-center">
                 <button type="button" id="nav-missions" class="nav-btn active text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Mission Control</button>
                 <button type="button" id="nav-archives" class="nav-btn text-[#45a29e] hover:text-[#66fcf1] font-bold uppercase tracking-widest transition pb-1 text-sm md:text-base">Data Archives</button>
             </nav>
@@ -67,7 +67,7 @@
                 <div class="flex flex-col md:flex-row justify-between items-center mb-8 mt-4 gap-4">
                     <div class="text-center md:text-left">
                         <h2 class="text-3xl md:text-4xl font-bold text-white mb-2 uppercase tracking-widest">Select Drop Zone</h2>
-                        <p class="text-[#45a29e] text-sm md:text-base max-w-xl">Map paths to the Comm Relay. Batteries (-10 cost) are optional. Science Cores (Blue) are mandatory.</p>
+                        <p class="text-[#45a29e] text-sm md:text-base max-w-xl">Map paths to the Comm Relay. Batteries (-10 cost) are optional. Science Cores (Blue) are mandatory. Score 80% to unlock the next sector.</p>
                     </div>
                     <div class="flex flex-col gap-2 w-full md:w-auto">
                         <button type="button" id="btn-open-passkey" class="cyber-btn px-6 py-2 rounded font-bold text-sm">🔑 Access Terminal</button>
@@ -111,6 +111,7 @@
                     <div class="flex-1 glass-panel p-6 md:p-8 rounded-xl flex flex-col items-center justify-center">
                         <div class="mb-4 flex gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
                             <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#7a3b2e]"></div> Crust (1)</div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#4a2618]"></div> Crater (3)</div>
                             <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#c86b24]"></div> Sand (5)</div>
                             <div class="flex items-center gap-2"><div class="w-3 h-3 bg-[#111111] border border-[#333]"></div> Boulder</div>
                         </div>
@@ -176,18 +177,19 @@
         <!-- VIEW 4: Game HUD -->
         <div id="view-game" class="hidden flex-1 relative flex flex-col md:flex-row p-4 pointer-events-none">
 
-            <div id="instruction-toast" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 glass-panel px-6 py-2 rounded-full text-sm font-bold text-white tracking-wider border border-[#66fcf1]/50 shadow-[0_0_15px_rgba(102,252,241,0.2)]">
-                DRAG ROVER TO DRAW • DRAG BACKGROUND TO ORBIT
+            <div id="instruction-toast" class="absolute bottom-4 left-4 right-36 md:left-1/2 md:right-auto md:-translate-x-1/2 md:whitespace-nowrap text-center glass-panel px-4 md:px-6 py-2 rounded-2xl md:rounded-full text-[11px] md:text-sm font-bold text-white tracking-wider border border-[#66fcf1]/50 shadow-[0_0_15px_rgba(102,252,241,0.2)]">
+                DRAG ROVER OR USE ARROWS • DRAG BACKGROUND TO ORBIT
             </div>
 
-            <aside class="w-full md:w-72 glass-panel border border-[#45a29e]/30 rounded-lg p-4 flex flex-col gap-4 interactive-ui hud-sidebar self-start mt-2 md:mt-0 max-h-[40vh] md:max-h-[80vh]">
+            <aside id="game-panel" class="w-full md:w-72 glass-panel border border-[#45a29e]/30 rounded-lg p-4 flex flex-col gap-4 interactive-ui hud-sidebar self-start mt-2 md:mt-0 max-h-[50vh] md:max-h-[80vh]">
                 <div>
                     <h2 id="current-level-title" class="text-lg md:text-xl font-bold text-white mb-1">Sector Name</h2>
                     <p class="text-[11px] text-[#45a29e] uppercase tracking-widest">10x10 Surface Grid</p>
                 </div>
 
-                <div class="bg-[#0b0c10]/60 border border-[#1f2833] p-3 rounded">
-                    <ul class="space-y-2 text-xs md:text-sm font-semibold">
+                <details id="terrain-guide" class="bg-[#0b0c10]/60 border border-[#1f2833] p-3 rounded" open>
+                    <summary class="cursor-pointer text-[10px] text-[#45a29e] uppercase tracking-widest">Terrain Guide</summary>
+                    <ul class="mt-2 space-y-2 text-xs md:text-sm font-semibold">
                         <li class="flex items-center gap-3">
                             <div class="w-4 h-4 bg-[#7a3b2e] border border-black shadow-[inset_0_0_4px_rgba(0,0,0,0.8)]"></div>
                             <span>Smooth Crust (Cost: 1)</span>
@@ -213,7 +215,7 @@
                             <span class="text-[#33ff33]">Battery (-10 Total Cost)</span>
                         </li>
                     </ul>
-                </div>
+                </details>
 
                 <div>
                     <label for="algo-select" class="block text-[10px] text-[#45a29e] uppercase tracking-widest mb-1">AI Protocol</label>
@@ -227,14 +229,14 @@
                     </select>
                 </div>
 
-                <div class="mt-auto flex flex-col gap-2 pt-2 border-t border-[#1f2833]">
+                <div class="mt-auto flex flex-row md:flex-col gap-2 pt-2 border-t border-[#1f2833]">
                     <button type="button" id="btn-reset" class="w-full py-2 bg-red-900/40 hover:bg-red-900/80 border border-red-500/50 text-red-200 rounded uppercase tracking-wider text-[11px] font-bold transition">Clear Path</button>
                     <button type="button" id="btn-evaluate" class="w-full py-2 cyber-btn rounded font-bold text-sm">Run Evaluation</button>
                 </div>
             </aside>
 
             <!-- Zoom Controls -->
-            <div class="absolute right-6 bottom-24 md:bottom-8 flex flex-col gap-3 z-20 interactive-ui">
+            <div class="absolute right-4 bottom-4 md:right-6 flex gap-3 z-20 interactive-ui">
                 <button type="button" id="btn-zoom-in" aria-label="Zoom in" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">+</button>
                 <button type="button" id="btn-zoom-out" aria-label="Zoom out" class="glass-panel w-12 h-12 rounded-full flex items-center justify-center text-2xl font-bold text-[#66fcf1] hover:bg-[#66fcf1]/20 transition shadow-[0_0_10px_rgba(102,252,241,0.2)] pointer-events-auto">−</button>
             </div>
@@ -289,11 +291,15 @@
 
                 <div class="space-y-3 md:space-y-4">
                     <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
-                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">AI Optimal Battery:</span>
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">Best Possible Drain:</span>
                         <span class="text-xl md:text-2xl font-bold text-[#fce81a]" id="modal-optimal">0</span>
                     </div>
                     <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
-                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">Rover Drain:</span>
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider"><span id="modal-algo-label">AI</span> Drain:</span>
+                        <span class="text-xl md:text-2xl font-bold text-white" id="modal-algo-cost">0</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-[#0b0c10] border border-[#1f2833] p-3 rounded">
+                        <span class="text-slate-400 text-xs md:text-sm uppercase tracking-wider">Your Drain:</span>
                         <span class="text-xl md:text-2xl font-bold text-[#66fcf1]" id="modal-player">0</span>
                     </div>
 
@@ -331,7 +337,7 @@
             </div>
         </div>
 
-        <div id="message-toast" role="status" class="absolute top-20 left-1/2 transform -translate-x-1/2 bg-red-900 border border-red-500 text-white text-xs md:text-sm uppercase tracking-widest px-4 md:px-6 py-2 md:py-3 rounded shadow-[0_0_15px_rgba(220,38,38,0.5)] transition-opacity duration-300 opacity-0 pointer-events-none z-50 text-center w-[90%] md:w-auto">
+        <div id="message-toast" role="status" class="absolute top-20 left-1/2 transform -translate-x-1/2 border text-white text-xs md:text-sm uppercase tracking-widest px-4 md:px-6 py-2 md:py-3 rounded transition-opacity duration-300 opacity-0 pointer-events-none z-50 text-center w-[90%] md:w-auto">
         </div>
     </div>
 

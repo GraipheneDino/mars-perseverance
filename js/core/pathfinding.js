@@ -101,9 +101,8 @@ export function findPath(start, end, grid, algorithm, forbidden = new Set()) {
         if (processed.has(currentKey)) continue;
         processed.add(currentKey);
 
-        // BFS and DFS stop at the goal. Prioritized searches run until the frontier is empty.
-        if (currentKey === endKey && !getPriority) break;
-        if (currentKey !== startKey && currentKey !== endKey) visitedOrder.push(current);
+        if (currentKey === endKey) break;
+        if (currentKey !== startKey) visitedOrder.push(current);
 
         for (const next of getNeighbors(current, grid)) {
             const nextKey = toKey(next);
@@ -120,7 +119,7 @@ export function findPath(start, end, grid, algorithm, forbidden = new Set()) {
         }
     }
 
-    const isReachable = costSoFar.has(endKey);
+    const isReachable = processed.has(endKey);
     return {
         path: isReachable ? reconstructPath(end, cameFrom) : [],
         cost: isReachable ? costSoFar.get(endKey) : Infinity,

@@ -37,7 +37,7 @@ export const ALGORITHM_ARTICLES = {
     },
     'random': {
         title: 'Random Walk (Malfunction)',
-        desc: 'Random Walk is a simulation of complete sensor malfunction. It assigns random priority values to every node it discovers, effectively stumbling blindly around the Martian surface.<br><br>This algorithm does not guarantee it will find a path, and if it does, the route will be incredibly inefficient. Watch it wander aimlessly across the grid. This demonstrates why heuristics and cost evaluations are so critical in robotic pathfinding!',
+        desc: 'Random Walk is a simulation of complete sensor malfunction. It assigns random priority values to every node it discovers, effectively stumbling blindly around the Martian surface.<br><br>It will stumble upon the flag eventually, but the route is usually inefficient. Watch it wander aimlessly across the grid. This demonstrates why heuristics and cost evaluations are so critical in robotic pathfinding!',
         color: '#8b5cf6'
     }
 };

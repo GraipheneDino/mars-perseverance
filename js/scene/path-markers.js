@@ -48,6 +48,6 @@ export function clearMarkers() {
     }
 }
 
-export function updateMarkers() {
-    markers.route.forEach((marker) => { marker.rotation.y += 0.05; });
+export function updateMarkers(step) {
+    markers.route.forEach((marker) => { marker.rotation.y += 0.05 * step; });
 }

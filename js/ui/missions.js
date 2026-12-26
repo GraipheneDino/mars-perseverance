@@ -1,13 +1,19 @@
-import { isLevelUnlocked } from '../core/progress.js';
+import { PASSING_SCORE } from '../config.js';
+import { getBestScore, isLevelUnlocked } from '../core/progress.js';
 import { LEVELS } from '../data/levels.js';
 import { getElement } from './dom.js';
 import { navigateTo, registerView } from './router.js';
 
 const levelGrid = getElement('level-grid');
 
-function getStatusIcon(level) {
+function getStatus(level) {
     if (!isLevelUnlocked(level.id)) return '🔒';
-    return isLevelUnlocked(level.id + 1) ? '✅' : '🔓';
+
+    const score = getBestScore(level.id);
+    if (score === undefined) return '🔓';
+
+    const icon = score >= 100 ? '⭐' : score >= PASSING_SCORE ? '✅' : '🔓';
+    return `<span class="text-xs font-bold text-[#fce81a]">Best ${Math.floor(score)}% ${icon}</span>`;
 }
 
 function createLevelCard(level) {
@@ -19,7 +25,7 @@ function createLevelCard(level) {
     card.innerHTML = `
         <div class="flex justify-between items-start mb-3">
             <span class="bg-[#1f2833] text-[#45a29e] text-[10px] px-2 py-1 rounded uppercase tracking-widest font-bold border border-[#45a29e]/30">Sector ${level.id}</span>
-            ${getStatusIcon(level)}
+            ${getStatus(level)}
         </div>
         <h3 class="text-xl font-bold text-white mb-2">${name}</h3>
         <p class="text-sm text-slate-400 mb-4 flex-1">${level.desc}</p>

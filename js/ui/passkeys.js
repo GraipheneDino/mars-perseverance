@@ -2,6 +2,7 @@ import { isLevelUnlocked, unlockLevel } from '../core/progress.js';
 import { LEVELS } from '../data/levels.js';
 import { closeModal, getElement, openModal } from './dom.js';
 import { renderMissions } from './missions.js';
+import { showToast } from './toast.js';
 
 const terminalModal = getElement('passkey-modal');
 const passkeyInput = getElement('passkey-input');
@@ -9,6 +10,11 @@ const databaseModal = getElement('passcode-db-modal');
 
 /** Sector 1 has no passkey: it is always unlocked. */
 const protectedLevels = LEVELS.filter((level) => level.passkey);
+
+function openTerminal() {
+    openModal(terminalModal);
+    passkeyInput.focus();
+}
 
 function closeTerminal() {
     closeModal(terminalModal);
@@ -20,16 +26,16 @@ function submitPasskey() {
     const level = protectedLevels.find((candidate) => candidate.passkey === passkey);
 
     if (!level) {
-        alert('Invalid Passkey.');
+        showToast('Invalid Passkey.');
         return;
     }
     if (isLevelUnlocked(level.id)) {
-        alert(`Sector ${level.id} is already unlocked.`);
+        showToast(`Sector ${level.id} is already unlocked.`);
         return;
     }
 
     unlockLevel(level.id);
-    alert(`Passkey Accepted! Sector ${level.id} unlocked.`);
+    showToast(`Passkey Accepted! Sector ${level.id} unlocked.`, 'success');
     renderMissions();
     closeTerminal();
 }
@@ -46,9 +52,18 @@ function renderDatabase() {
 export function initPasskeys() {
     renderDatabase();
 
-    getElement('btn-open-passkey').addEventListener('click', () => openModal(terminalModal));
+    getElement('btn-open-passkey').addEventListener('click', openTerminal);
     getElement('btn-cancel-passkey').addEventListener('click', closeTerminal);
     getElement('btn-submit-passkey').addEventListener('click', submitPasskey);
+
+    passkeyInput.addEventListener('keydown', ({ key }) => {
+        if (key === 'Enter') submitPasskey();
+    });
+    window.addEventListener('keydown', ({ key }) => {
+        if (key !== 'Escape') return;
+        closeTerminal();
+        closeModal(databaseModal);
+    });
 
     getElement('btn-open-passcode-db').addEventListener('click', () => openModal(databaseModal));
     getElement('btn-close-passcode-db').addEventListener('click', () => closeModal(databaseModal));

@@ -19,6 +19,7 @@ export function registerView(name, view) {
 export function navigateTo(name, params) {
     views.get(currentView)?.onLeave?.();
     currentView = name;
+    document.body.dataset.view = name; // For view-specific styles
     views.forEach(({ element }, viewName) => element.classList.toggle('hidden', viewName !== name));
     views.get(name).onEnter?.(params);
     changeListeners.forEach((listener) => listener(name));

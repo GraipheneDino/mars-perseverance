@@ -3,7 +3,7 @@ import { TERRAIN_COLORS, TERRAIN } from '../config.js';
 import { scene } from './engine.js';
 
 const START_OPACITY = 0.6;
-const DECAY_PER_FRAME = 0.02;
+const DECAY_SPEED = 0.02;
 
 const geometry = new THREE.BoxGeometry(0.08, 0.08, 0.08);
 let particles = [];
@@ -21,13 +21,13 @@ export function spawnDust({ x, z }) {
     particles.push({ mesh, life: 1 });
 }
 
-export function updateDust() {
+export function updateDust(step) {
     for (const particle of particles) {
         const { mesh } = particle;
-        particle.life -= DECAY_PER_FRAME;
-        mesh.position.y += 0.01;
+        particle.life -= DECAY_SPEED * step;
+        mesh.position.y += 0.01 * step;
         mesh.scale.setScalar(2 - particle.life);
-        mesh.material.opacity = particle.life * START_OPACITY;
+        mesh.material.opacity = Math.max(particle.life, 0) * START_OPACITY;
         if (particle.life <= 0) {
             scene.remove(mesh);
             mesh.material.dispose();

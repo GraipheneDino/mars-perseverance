@@ -1,7 +1,9 @@
 import { GRID_SIZE, MAX_CUSTOM_BATTERIES, TERRAIN, TERRAIN_COLORS } from '../config.js';
 import { isSamePosition } from '../core/position.js';
+import { planRoute } from '../core/route-planner.js';
 import { createGridCells, getElement } from './dom.js';
 import { navigateTo, registerView } from './router.js';
+import { showToast } from './toast.js';
 
 const toolbar = getElement('builder-tools');
 
@@ -39,7 +41,13 @@ function isEndpoint(position) {
 
 function toggleWaypoint(position) {
     if (isEndpoint(position)) return;
-    mission.waypoint = isSamePosition(position, mission.waypoint) ? null : position;
+    if (isSamePosition(position, mission.waypoint)) {
+        mission.waypoint = null;
+        return;
+    }
+    clearTile(position);
+    clearBoulder(position);
+    mission.waypoint = position;
 }
 
 function toggleBattery(position) {
@@ -49,25 +57,43 @@ function toggleBattery(position) {
     if (others.length < mission.batteries.length) {
         mission.batteries = others;
     } else if (others.length < MAX_CUSTOM_BATTERIES) {
+        clearBoulder(position);
         mission.batteries = [...others, position];
     } else {
-        alert(`Max ${MAX_CUSTOM_BATTERIES} Batteries allowed per sector.`);
+        showToast(`Max ${MAX_CUSTOM_BATTERIES} Batteries allowed per sector.`);
+        return;
     }
 }
 
-/** Painting terrain also clears whatever stood on the tile. */
-function paintTerrain(position, terrain) {
-    mission.grid[position.r][position.c] = terrain;
+/** Removes whatever stands on a tile. */
+function clearTile(position) {
     if (isSamePosition(position, mission.start)) mission.start = null;
     if (isSamePosition(position, mission.end)) mission.end = null;
     if (isSamePosition(position, mission.waypoint)) mission.waypoint = null;
     mission.batteries = mission.batteries.filter((battery) => !isSamePosition(battery, position));
 }
 
+function paintTerrain(position, terrain) {
+    // Only boulders displace what stands on them: nothing could reach it.
+    if (terrain === TERRAIN.BOULDER) clearTile(position);
+    mission.grid[position.r][position.c] = terrain;
+}
+
+function placeEndpoint(name, position) {
+    clearTile(position);
+    clearBoulder(position);
+    mission[name] = position;
+}
+
+/** Objects must stand on drivable ground. */
+function clearBoulder({ r, c }) {
+    if (mission.grid[r][c] === TERRAIN.BOULDER) mission.grid[r][c] = TERRAIN.CRUST;
+}
+
 function applyTool(position) {
     switch (currentTool) {
-        case 'start': mission.start = position; break;
-        case 'end': mission.end = position; break;
+        case 'start':
+        case 'end': placeEndpoint(currentTool, position); break;
         case 'waypoint': toggleWaypoint(position); break;
         case 'battery': toggleBattery(position); break;
         default: paintTerrain(position, Number(currentTool));
@@ -85,7 +111,11 @@ function selectTool(event) {
 
 function deployMission() {
     if (!mission.start || !mission.end) {
-        alert('You must place both a Rover (Start) and a Flag (End) to deploy!');
+        showToast('Place both a Rover and a Flag to deploy.');
+        return;
+    }
+    if (planRoute(mission, 'astar').cost === Infinity) {
+        showToast('No route exists. Clear some Boulders.');
         return;
     }
     navigateTo('game', {
@@ -104,7 +134,9 @@ export function initBuilder() {
         'builder-cell flex items-center justify-center text-xs md:text-sm font-bold'
     );
     cells.forEach((row, r) => row.forEach((cell, c) => {
-        cell.addEventListener('pointerdown', () => {
+        cell.addEventListener('pointerdown', (event) => {
+            // Touch input is captured by the first cell, which would block painting others.
+            cell.releasePointerCapture(event.pointerId);
             isPainting = true;
             applyTool({ r, c });
         });

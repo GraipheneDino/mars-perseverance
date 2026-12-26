@@ -3,6 +3,7 @@ import { getTileAt } from './level-view.js';
 
 const WHEEL_ZOOM_SPEED = 0.015;
 const PINCH_ZOOM_SPEED = 0.05;
+const DRAW_SAMPLE_DISTANCE = 6; // Pixels
 
 function getTouchDistance([a, b]) {
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -36,7 +37,20 @@ export function setupPointerControls(canvas, handlers) {
         lastPosition = { x: clientX, y: clientY };
     }
 
+    /** Fast movements skip pixels between events, so visit every tile along the way. */
+    function drawTo({ clientX, clientY }) {
+        const { x, y } = lastPosition;
+        const samples = Math.ceil(Math.hypot(clientX - x, clientY - y) / DRAW_SAMPLE_DISTANCE);
+        for (let i = 1; i <= samples && handlers.isDrawing(); i++) {
+            const progress = i / samples;
+            const tile = getTileAt(x + (clientX - x) * progress, y + (clientY - y) * progress);
+            if (tile) handlers.onTileDraw(tile);
+        }
+        lastPosition = { x: clientX, y: clientY };
+    }
+
     canvas.addEventListener('pointerdown', (event) => {
+        lastPosition = { x: event.clientX, y: event.clientY };
         const tile = getTileAt(event.clientX, event.clientY);
         if (tile) handlers.onTilePress(tile);
         if (!handlers.isDrawing() && !handlers.isOrbitLocked()) startOrbit(event);
@@ -47,9 +61,7 @@ export function setupPointerControls(canvas, handlers) {
             continueOrbit(event);
             return;
         }
-        if (!handlers.isDrawing()) return;
-        const tile = getTileAt(event.clientX, event.clientY);
-        if (tile) handlers.onTileDraw(tile);
+        if (handlers.isDrawing()) drawTo(event);
     });
 
     // On window, so releasing the pointer over the UI also ends the gesture.

@@ -40,6 +40,14 @@ test('cost-aware algorithms detour around sand, BFS drives through it', () => {
     assert.equal(findPath(START, END, grid, 'bfs').cost, 16);
 });
 
+test('A* evaluates fewer tiles than Dijkstra for the same cost', () => {
+    const grid = createGrid();
+    const astar = findPath({ r: 5, c: 2 }, { r: 5, c: 7 }, grid, 'astar');
+    const dijkstra = findPath({ r: 5, c: 2 }, { r: 5, c: 7 }, grid, 'dijkstra');
+    assert.equal(astar.cost, dijkstra.cost);
+    assert.ok(astar.evaluated < dijkstra.evaluated);
+});
+
 test('forbidden tiles are never entered', () => {
     const { path } = findPath(START, END, createGrid(), 'astar', new Set(['0,2']));
     assert.ok(path.length > 0);

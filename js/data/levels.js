@@ -39,7 +39,7 @@ export const LEVELS = [
         ], start: {r: 0, c: 0}, end: {r: 9, c: 9}
     },
     {
-        id: 3, title: "Sector 3: The Dune Sea", desc: "Hazardous deep sand everywhere. Take a detour for the battery!",
+        id: 3, title: "Sector 3: The Dune Sea", desc: "Hazardous deep sand everywhere. Is the battery worth the detour?",
         passkey: "BATTERY", unlocks: "CORE",
         batteries: [{r: 1, c: 8}],
         grid: [

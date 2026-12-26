@@ -1,4 +1,4 @@
-import { calculateScore } from '../core/scoring.js';
+import { PASSING_SCORE } from '../config.js';
 import { ALGORITHM_NAMES } from '../data/algorithms.js';
 import { closeModal, getElement, openModal } from './dom.js';
 
@@ -22,7 +22,7 @@ let handleRetry = null;
 function getVerdict(score) {
     if (score > 100) return { message: 'Outstanding. AI bypassed.', color: 'text-[#66fcf1]' };
     if (score === 100) return { message: 'Optimal route confirmed.', color: 'text-green-400' };
-    if (score >= 80) return { message: 'Acceptable. Minor energy waste.', color: 'text-yellow-400' };
+    if (score >= PASSING_SCORE) return { message: 'Acceptable. Minor energy waste.', color: 'text-yellow-400' };
     return { message: 'Warning: Severe battery drain.', color: 'text-red-400' };
 }
 
@@ -47,12 +47,6 @@ function animateScore(score) {
     }, COUNT_INTERVAL_MS);
 }
 
-function showAiFailure() {
-    progressBar.style.width = '100%';
-    scoreText.textContent = 'N/A';
-    showMessage({ message: 'No valid path exists. Algorithm failed.', color: 'text-[#66fcf1]' });
-}
-
 function hideScoreModal() {
     clearTimeout(openTimeout);
     clearInterval(countInterval);
@@ -63,19 +57,23 @@ function hideScoreModal() {
 
 /**
  * @param {object} options
- * @param {number} options.aiCost Infinity if the AI found no route.
+ * @param {number} options.score Player efficiency in percent.
+ * @param {number} options.bestCost
  * @param {number} options.playerCost
+ * @param {number} options.algorithmCost Infinity if the chosen algorithm found no route.
  * @param {import('../core/pathfinding.js').Algorithm} options.algorithm
  * @param {{ time: string, memory: number, evaluated: number }} options.stats
  * @param {string} options.nextLabel
  * @param {() => void} options.onNext
  * @param {() => void} options.onRetry
  */
-export function showScoreModal({ aiCost, playerCost, algorithm, stats, nextLabel, onNext, onRetry }) {
-    const hasAiFailed = aiCost === Infinity;
-
+export function showScoreModal({
+    score, bestCost, playerCost, algorithmCost, algorithm, stats, nextLabel, onNext, onRetry
+}) {
     getElement('modal-algo-name').textContent = `Comparison: ${ALGORITHM_NAMES[algorithm]}`;
-    getElement('modal-optimal').textContent = hasAiFailed ? 'FAILED' : aiCost;
+    getElement('modal-optimal').textContent = bestCost;
+    getElement('modal-algo-label').textContent = ALGORITHM_NAMES[algorithm];
+    getElement('modal-algo-cost').textContent = algorithmCost === Infinity ? 'No route' : algorithmCost;
     getElement('modal-player').textContent = playerCost;
     getElement('modal-stat-time').textContent = `${stats.time} ms`;
     getElement('modal-stat-mem').textContent = stats.memory;
@@ -89,8 +87,7 @@ export function showScoreModal({ aiCost, playerCost, algorithm, stats, nextLabel
     openModal(modal);
     openTimeout = setTimeout(() => {
         content.classList.replace('scale-95', 'scale-100');
-        if (hasAiFailed) showAiFailure();
-        else animateScore(calculateScore(aiCost, playerCost));
+        animateScore(score);
     }, OPEN_DELAY_MS);
 }
 

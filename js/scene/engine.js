@@ -5,10 +5,16 @@ import { createEnvironment } from './environment.js';
 const MARS_DUST_COLOR = 0xc26842;
 const MAX_PIXEL_RATIO = 2;
 
+/** Animation speeds are defined per frame at this rate. */
+const REFERENCE_FPS = 60;
+/** Limits the jump after a pause, such as switching browser tabs. */
+const MAX_FRAME_STEP = 6;
+
 /** Always safe to add objects to, even when WebGL is unavailable and nothing is drawn. */
 export const scene = new THREE.Scene();
 
 const frameCallbacks = [];
+const clock = new THREE.Clock();
 let renderer = null;
 
 export function isWebGLAvailable() {
@@ -20,7 +26,12 @@ export function getCanvas() {
     return renderer?.domElement ?? null;
 }
 
-/** Registers a function to run before each frame is drawn. */
+/**
+ * Registers a function to run before each frame is drawn. It receives the elapsed time in
+ * 60ths of a second, so that animations run at the same speed on every display.
+ *
+ * @param {(step: number) => void} callback
+ */
 export function onFrame(callback) {
     frameCallbacks.push(callback);
 }
@@ -81,6 +92,7 @@ function handleResize() {
 
 function renderFrame() {
     requestAnimationFrame(renderFrame);
-    frameCallbacks.forEach((callback) => callback());
+    const step = Math.min(clock.getDelta() * REFERENCE_FPS, MAX_FRAME_STEP);
+    frameCallbacks.forEach((callback) => callback(step));
     renderer.render(scene, camera);
 }

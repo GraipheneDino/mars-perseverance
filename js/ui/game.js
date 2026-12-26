@@ -1,11 +1,11 @@
-import { TERRAIN } from '../config.js';
+import { PASSING_SCORE, TERRAIN } from '../config.js';
 import { isAdjacent, isSamePosition } from '../core/position.js';
-import { unlockLevel } from '../core/progress.js';
+import { isLevelUnlocked, recordScore, unlockLevel } from '../core/progress.js';
 import { planRoute } from '../core/route-planner.js';
 import { calculatePathCost, calculateScore } from '../core/scoring.js';
 import { createTimerGroup } from '../core/timer-group.js';
 import { LEVELS } from '../data/levels.js';
-import { zoomBy } from '../scene/camera.js';
+import { frameGrid, MOBILE_BREAKPOINT, resetView, zoomBy } from '../scene/camera.js';
 import { getCanvas, isWebGLAvailable } from '../scene/engine.js';
 import { clearLevel, driveRover, parkRover, showLevel } from '../scene/level-view.js';
 import { addMarker, clearMarkers, removeLastMarker } from '../scene/path-markers.js';
@@ -17,8 +17,17 @@ import { showScoreModal } from './score-modal.js';
 import { showToast } from './toast.js';
 
 const ZOOM_BUTTON_STEP = 3;
-const INCOMPLETE_RESET_MS = 1000;
-const MISSING_CORE_RESET_MS = 1500;
+
+/** Space around the grid when framing it, in pixels. The bottom fits the hint and zoom buttons. */
+const FRAME_MARGIN = 16;
+const FRAME_MARGIN_BOTTOM = 80;
+
+const ARROW_DIRECTIONS = {
+    ArrowUp: { r: -1, c: 0 },
+    ArrowDown: { r: 1, c: 0 },
+    ArrowLeft: { r: 0, c: -1 },
+    ArrowRight: { r: 0, c: 1 }
+};
 
 /** Timing of the AI playback after the player's drive. */
 const VISIT_INTERVAL_MS = 20;
@@ -26,19 +35,23 @@ const ROUTE_DELAY_MS = 300;
 const ROUTE_INTERVAL_MS = 40;
 const SCORE_DELAY_MS = 600;
 
+const gamePanel = getElement('game-panel');
 const headerStats = getElement('header-stats');
 const playerCostText = getElement('player-cost');
 const instructions = getElement('instruction-toast');
 const evaluateButton = getElement('btn-evaluate');
 
-/** Pending resets and playback steps. Cancelled whenever the attempt ends. */
+/** Pending playback steps. Cancelled whenever the attempt ends. */
 const timers = createTimerGroup();
 
 /** @type {import('../core/route-planner.js').Level | null} */
 let level = null;
 let path = [];
 
-/** @type {'idle'|'drawing'|'complete'|'evaluating'} */
+/**
+ * While idle, the path may be partial: it can be continued from its last tile.
+ * @type {'idle'|'drawing'|'complete'|'evaluating'}
+ */
 let phase = 'idle';
 
 function resetAttempt() {
@@ -59,12 +72,6 @@ function renderPlayerCost() {
     playerCostText.textContent = calculatePathCost(path);
 }
 
-function rejectPath(message, resetDelay) {
-    phase = 'idle';
-    showToast(message);
-    timers.schedule(resetAttempt, resetDelay);
-}
-
 function addToPath({ r, c, cost }) {
     const isWaypoint = isSamePosition({ r, c }, level.waypoint);
     const isBattery = (level.batteries ?? []).some((battery) => isSamePosition(battery, { r, c }));
@@ -73,11 +80,6 @@ function addToPath({ r, c, cost }) {
     renderPlayerCost();
 
     if (!isSamePosition({ r, c }, level.end)) return;
-
-    if (level.waypoint && !path.some((node) => node.isWaypoint)) {
-        rejectPath('ERROR: Science Core not collected!', MISSING_CORE_RESET_MS);
-        return;
-    }
     phase = 'complete';
     playerCostText.classList.add('text-[#66fcf1]');
     instructions.classList.add('hidden');
@@ -85,56 +87,101 @@ function addToPath({ r, c, cost }) {
 
 function handleTilePress(tile) {
     if (phase !== 'idle') return;
-    if (isSamePosition(tile, level.start)) {
+
+    if (path.length > 0 && isSamePosition(tile, path.at(-1))) {
+        phase = 'drawing';
+    } else if (isSamePosition(tile, level.start)) {
         resetAttempt();
         phase = 'drawing';
         addToPath(tile);
-    } else if (path.length === 0) {
-        showToast('Draw starting from the Rover.');
+    } else {
+        showToast(path.length > 0 ? 'Continue from the end of your path.' : 'Draw starting from the Rover.');
     }
 }
 
-function handleTileDraw(tile) {
+function undoStep() {
+    path.pop();
+    removeLastMarker('player');
+    renderPlayerCost();
+}
+
+/** Extends the path onto a tile, or undoes the last step when moving back. */
+function moveTo(tile) {
     if (tile.cost === TERRAIN.BOULDER || !isAdjacent(tile, path.at(-1))) return;
 
     if (isSamePosition(tile, path.at(-2))) {
-        // Moving back onto the previous tile undoes the last step.
-        path.pop();
-        removeLastMarker('player');
-        renderPlayerCost();
-    } else if (!path.some((node) => isSamePosition(node, tile))) {
-        addToPath(tile);
+        undoStep();
+        return;
     }
+    if (path.some((node) => isSamePosition(node, tile))) return;
+
+    const isMissingCore = level.waypoint && !path.some((node) => node.isWaypoint);
+    if (isMissingCore && isSamePosition(tile, level.end)) {
+        showToast('Collect the Science Core first.');
+        return;
+    }
+    addToPath(tile);
 }
 
-function getNextStep() {
+function handleDrawEnd() {
+    phase = 'idle';
+    if (path.length > 1) showToast('Path incomplete. Continue from where it ends.');
+}
+
+function handleKeyDown(event) {
+    if (!isCurrentView('game') || phase !== 'idle' || event.target.matches('select, input')) return;
+
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (!direction && event.key !== 'Backspace') return;
+    event.preventDefault();
+
+    if (!direction) {
+        if (path.length > 1) undoStep();
+        return;
+    }
+
+    if (path.length === 0) addToPath({ ...level.start, cost: level.grid[level.start.r][level.start.c] });
+    const r = path.at(-1).r + direction.r;
+    const c = path.at(-1).c + direction.c;
+    const cost = level.grid[r]?.[c];
+    if (cost !== undefined) moveTo({ r, c, cost });
+}
+
+function getNextStep(hasPassed) {
     if (level.id === 'custom') {
         return { nextLabel: 'Back to Builder', onNext: () => navigateTo('builder') };
     }
+
     const nextLevel = LEVELS.find(({ id }) => id === level.id + 1);
+    if (nextLevel && isLevelUnlocked(nextLevel.id)) {
+        return { nextLabel: 'Next Sector', onNext: () => navigateTo('game', { level: nextLevel }) };
+    }
     return {
-        nextLabel: 'Next Sector',
-        onNext: () => (nextLevel ? navigateTo('game', { level: nextLevel }) : navigateTo('missions'))
+        nextLabel: hasPassed ? 'Mission Complete' : 'All Sectors',
+        onNext: () => navigateTo('missions')
     };
 }
 
 function finishEvaluation(algorithm, route) {
+    // A* finds the best route in every sector, so it sets the bar whichever algorithm is shown.
+    const bestCost = planRoute(level, 'astar').cost;
     const playerCost = calculatePathCost(path);
-    const hasPassed = route.cost !== Infinity && calculateScore(route.cost, playerCost) >= 100;
-    let nextStep = getNextStep();
+    const score = calculateScore(bestCost, playerCost, level.batteries?.length);
+    const hasPassed = score >= PASSING_SCORE;
 
-    if (hasPassed && level.id === LEVELS.length) {
-        nextStep = { nextLabel: 'Mission Complete', onNext: () => window.location.reload() };
-    } else if (hasPassed && level.id !== 'custom') {
-        unlockLevel(level.id + 1);
+    if (level.id !== 'custom') {
+        recordScore(level.id, score);
+        if (hasPassed && level.id < LEVELS.length) unlockLevel(level.id + 1);
     }
 
     showScoreModal({
-        aiCost: route.cost,
+        score,
+        bestCost,
         playerCost,
+        algorithmCost: route.cost,
         algorithm,
         stats: route.stats,
-        ...nextStep,
+        ...getNextStep(hasPassed),
         onRetry: resetAttempt
     });
 }
@@ -176,17 +223,32 @@ function evaluate() {
     });
 }
 
+/** Fits the grid into the part of the screen that the header and panel leave free. */
+function frameLevel() {
+    const panel = gamePanel.getBoundingClientRect();
+    const isPanelOnTop = window.innerWidth < MOBILE_BREAKPOINT;
+    frameGrid({
+        left: (isPanelOnTop ? 0 : panel.right) + FRAME_MARGIN,
+        right: window.innerWidth - FRAME_MARGIN,
+        top: (isPanelOnTop ? panel.bottom : panel.top) + FRAME_MARGIN,
+        bottom: window.innerHeight - FRAME_MARGIN_BOTTOM
+    });
+}
+
 function enterGame(params) {
     level = params.level;
     getElement('current-level-title').textContent = level.title;
     headerStats.classList.remove('hidden');
     showLevel(level, getEquippedSkin());
     resetAttempt();
+    resetView();
+    frameLevel();
 }
 
 function leaveGame() {
     timers.clear();
     clearLevel();
+    resetView();
     headerStats.classList.add('hidden');
     level = null;
     path = [];
@@ -196,11 +258,19 @@ function leaveGame() {
 export function initGame() {
     registerView('game', { element: getElement('view-game'), onEnter: enterGame, onLeave: leaveGame });
 
+    // The guide would cover most of the board on a small screen.
+    getElement('terrain-guide').open = window.innerWidth >= MOBILE_BREAKPOINT;
+
     evaluateButton.addEventListener('click', evaluate);
     getElement('btn-reset').addEventListener('click', resetAttempt);
     getElement('btn-back-menu').addEventListener('click', () => navigateTo('missions'));
     getElement('btn-zoom-in').addEventListener('click', () => zoomBy(-ZOOM_BUTTON_STEP));
     getElement('btn-zoom-out').addEventListener('click', () => zoomBy(ZOOM_BUTTON_STEP));
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', () => {
+        if (isCurrentView('game')) frameLevel();
+    });
 
     if (!isWebGLAvailable()) return;
     setupPointerControls(getCanvas(), {
@@ -208,8 +278,8 @@ export function initGame() {
         isOrbitLocked: () => phase === 'evaluating',
         isDrawing: () => phase === 'drawing',
         onTilePress: handleTilePress,
-        onTileDraw: handleTileDraw,
-        onDrawEnd: () => rejectPath('Path incomplete. Reach the Relay.', INCOMPLETE_RESET_MS),
+        onTileDraw: moveTo,
+        onDrawEnd: handleDrawEnd,
         onDrawCancel: () => { if (phase === 'drawing') phase = 'idle'; }
     });
 }

@@ -21,13 +21,14 @@ export const BATTERY_BONUS = 10;
 
 export const MAX_CUSTOM_BATTERIES = 3;
 
-/**
- * Whether unlocked sectors are restored from localStorage on page load.
- * Off: every visit starts with only Sector 1 unlocked.
- */
-export const RESTORE_PROGRESS = false;
+/** Efficiency, in percent, needed to unlock the next sector. */
+export const PASSING_SCORE = 80;
+
+/** Whether unlocked sectors and best scores are restored from localStorage on page load. */
+export const RESTORE_PROGRESS = true;
 
 export const STORAGE_KEYS = Object.freeze({
+    BEST_SCORES: 'marsBestScores',
     ROVER_SKIN: 'marsRoverSkin',
     UNLOCKED_LEVELS: 'marsUnlockedLevels'
 });

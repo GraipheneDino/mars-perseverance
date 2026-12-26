@@ -11,8 +11,17 @@ export function calculatePathCost(path) {
         .reduce((total, node) => total + node.cost - (node.isBattery ? BATTERY_BONUS : 0), 0);
 }
 
-/** Player efficiency relative to the AI, in percent. Above 100 means the player beat it. */
-export function calculateScore(aiCost, playerCost) {
-    if (aiCost === playerCost) return 100; // Also covers 0 / 0, which batteries make possible.
-    return (aiCost / playerCost) * 100;
+/**
+ * Player efficiency relative to the best route, in percent.
+ *
+ * Batteries can push costs to zero or below, where a plain ratio is meaningless. Adding the
+ * level's total refund to both sides keeps them positive, so a cheaper route always scores higher.
+ *
+ * @param {number} bestCost
+ * @param {number} playerCost
+ * @param {number} [batteryCount] Batteries available in the level.
+ */
+export function calculateScore(bestCost, playerCost, batteryCount = 0) {
+    const maxRefund = batteryCount * BATTERY_BONUS;
+    return ((bestCost + maxRefund) / (playerCost + maxRefund)) * 100;
 }

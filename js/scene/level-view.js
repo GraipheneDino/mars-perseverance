@@ -7,8 +7,10 @@ import { isWebGLAvailable, onFrame, removeAndDispose, scene } from './engine.js'
 import { clearMarkers, updateMarkers } from './path-markers.js';
 import { animateHover, createRover } from './rover-model.js';
 
-const DRIVE_SPEED = 0.08; // Tiles per frame
-const DUST_CHANCE = 0.4; // Per frame, on sand
+// Per 60th of a second (see onFrame)
+const DRIVE_SPEED = 0.08; // Tiles
+const MAX_DRIVE_STEPS = 360; // Long routes speed up to finish within 6 seconds
+const DUST_CHANCE = 0.4; // While on sand
 const ROVER_START_ANGLE = Math.PI / 4;
 
 function createTerrainMaterial(terrain, roughness) {
@@ -147,24 +149,25 @@ export function driveRover(path, onComplete) {
         onComplete();
         return;
     }
-    drive = { path, index: 0, progress: 0, onComplete };
+    const speed = Math.max(DRIVE_SPEED, path.length / MAX_DRIVE_STEPS);
+    drive = { path, speed, index: 0, progress: 0, onComplete };
 }
 
-function updateDrive() {
+function updateDrive(step) {
+    drive.progress += drive.speed * step;
+    while (drive.progress >= 1 && drive.index < drive.path.length - 1) {
+        drive.progress--;
+        drive.index++;
+    }
+
     const from = drive.path[drive.index];
     const to = drive.path[drive.index + 1];
 
     if (!to) {
+        rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE));
         const { onComplete } = drive;
         drive = null;
         onComplete();
-        return;
-    }
-
-    drive.progress += DRIVE_SPEED;
-    if (drive.progress >= 1) {
-        drive.progress = 0;
-        drive.index++;
         return;
     }
 
@@ -172,7 +175,7 @@ function updateDrive() {
     rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE)).lerp(target, drive.progress);
     rover.lookAt(target.x, rover.position.y, target.z);
 
-    if (from.cost === TERRAIN.SAND && Math.random() < DUST_CHANCE) spawnDust(rover.position);
+    if (from.cost === TERRAIN.SAND && Math.random() < DUST_CHANCE * step) spawnDust(rover.position);
 }
 
 /**
@@ -189,12 +192,12 @@ export function getTileAt(clientX, clientY) {
     return raycaster.intersectObjects(tiles)[0]?.object.userData ?? null;
 }
 
-onFrame(() => {
-    if (drive) updateDrive();
+onFrame((step) => {
+    if (drive) updateDrive(step);
     else if (rover) animateHover(rover);
 
-    updateDust();
-    updateMarkers();
-    pickups.forEach((pickup) => { pickup.rotation.y += 0.02; });
+    updateDust(step);
+    updateMarkers(step);
+    pickups.forEach((pickup) => { pickup.rotation.y += 0.02 * step; });
     if (flag) flag.userData.fabric.rotation.y = Math.sin(Date.now() * 0.003) * 0.3;
 });
