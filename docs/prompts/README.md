@@ -22,7 +22,7 @@ game works after every phase, so you can stop at any point. After phase 5, delet
 ## What is in this folder
 
 - `rules.md`: rules shared by all phases. Every prompt tells Claude to read it first.
-- `code/`: code from a trial, tested and ready to copy, and the finished textures and models (3 MB).
+- `code/`: code from a trial, tested and ready to copy. Phase 3 moved the finished textures and models to `assets/`.
 - `images/`: screenshots of that trial. They show the look to aim for.
 
 ![Trial: the board](images/target-board.jpg)

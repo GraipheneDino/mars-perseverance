@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { TERRAIN, TERRAIN_COLORS } from '../config.js';
+import { TERRAIN } from '../config.js';
 import { camera } from './camera.js';
 import { getWorldPosition, TILE_SURFACE } from './coordinates.js';
 import { spawnDust, updateDust } from './dust.js';
 import { isWebGLAvailable, onFrame, removeAndDispose, scene } from './engine.js';
+import { showBoard } from './ground.js';
 import { clearMarkers, updateMarkers } from './path-markers.js';
 import { animateHover, createRover } from './rover-model.js';
 
@@ -13,17 +14,7 @@ const MAX_DRIVE_STEPS = 360; // Long routes speed up to finish within 6 seconds
 const DUST_CHANCE = 0.4; // While on sand
 const ROVER_START_ANGLE = Math.PI / 4;
 
-function createTerrainMaterial(terrain, roughness) {
-    return new THREE.MeshStandardMaterial({ color: TERRAIN_COLORS[terrain], roughness, flatShading: true });
-}
-
-const TERRAIN_MATERIALS = {
-    [TERRAIN.CRUST]: createTerrainMaterial(TERRAIN.CRUST, 0.9),
-    [TERRAIN.CRATER]: createTerrainMaterial(TERRAIN.CRATER, 1),
-    [TERRAIN.SAND]: createTerrainMaterial(TERRAIN.SAND, 0.7),
-    [TERRAIN.BOULDER]: createTerrainMaterial(TERRAIN.BOULDER, 1)
-};
-
+// Invisible shapes that getTileAt() tests. The ground itself has too many triangles for that.
 // The top face sits at TILE_SURFACE. The base extends down into the ground.
 const TILE_GEOMETRY = new THREE.BoxGeometry(0.95, 2.5, 0.95).translate(0, -0.75, 0);
 const BOULDER_GEOMETRY = new THREE.DodecahedronGeometry(0.48);
@@ -52,11 +43,10 @@ let flag = null;
 /** The rover's current drive, or null when parked. */
 let drive = null;
 
-function addTileMesh(geometry, terrain, position, tile) {
-    const mesh = new THREE.Mesh(geometry, TERRAIN_MATERIALS[terrain]);
+function addTileMesh(geometry, position, tile) {
+    const mesh = new THREE.Mesh(geometry);
     mesh.position.copy(position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.visible = false; // The raycaster still finds it.
     mesh.userData = tile;
     scene.add(mesh);
     tiles.push(mesh);
@@ -65,13 +55,13 @@ function addTileMesh(geometry, terrain, position, tile) {
 
 function addTile(tile) {
     if (tile.cost !== TERRAIN.BOULDER) {
-        addTileMesh(TILE_GEOMETRY, tile.cost, getWorldPosition(tile, tile.cost), tile);
+        addTileMesh(TILE_GEOMETRY, getWorldPosition(tile, tile.cost), tile);
         return;
     }
 
     // Boulders rest on a crust pedestal.
-    addTileMesh(TILE_GEOMETRY, TERRAIN.CRUST, getWorldPosition(tile, TERRAIN.CRUST), tile);
-    const boulder = addTileMesh(BOULDER_GEOMETRY, TERRAIN.BOULDER, getWorldPosition(tile, TERRAIN.BOULDER), tile);
+    addTileMesh(TILE_GEOMETRY, getWorldPosition(tile, TERRAIN.CRUST), tile);
+    const boulder = addTileMesh(BOULDER_GEOMETRY, getWorldPosition(tile, TERRAIN.BOULDER), tile);
     boulder.rotation.set(Math.random(), Math.random(), Math.random());
     boulder.scale.set(1, 1.5, 1);
 }
@@ -116,6 +106,7 @@ export function showLevel(level, skinId) {
     const { grid, start, end, waypoint, batteries = [] } = level;
 
     grid.forEach((row, r) => row.forEach((cost, c) => addTile({ r, c, cost })));
+    showBoard(grid);
     if (waypoint) addPickup(WAYPOINT, waypoint, grid);
     batteries.forEach((battery) => addPickup(BATTERY, battery, grid));
 
@@ -131,6 +122,7 @@ export function showLevel(level, skinId) {
 export function clearLevel() {
     drive = null;
     clearMarkers();
+    showBoard(null);
     scene.remove(...tiles, ...pickups);
     tiles = [];
     pickups = [];

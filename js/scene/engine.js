@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { camera, updateCameraAspect } from './camera.js';
-import { createEnvironment } from './environment.js';
+import { createLandscape } from './ground.js';
 import { getQuality } from './quality.js';
+import { setScatteredRockCount } from './rocks.js';
 import { createSky, createSkyLight, HORIZON_COLOR, SUN_DIRECTION } from './sky.js';
 
 /** Animation speeds are defined per frame at this rate. */
@@ -78,7 +79,7 @@ export function initEngine(container) {
     scene.environment = createSkyLight(renderer);
     scene.environmentIntensity = 1.1;
     scene.fog = new THREE.FogExp2(HORIZON_COLOR, 0.007);
-    scene.add(createSky(), sun, createEnvironment());
+    scene.add(createSky(), sun, createLandscape());
     if (new URLSearchParams(window.location.search).has('stats')) updateStats = createStats();
 
     window.addEventListener('resize', handleResize);
@@ -88,8 +89,9 @@ export function initEngine(container) {
 
 /** Adjusts the renderer to the graphics setting. Call it after every change. */
 export function applyQuality() {
-    const { maxPixelRatio, shadowMapSize } = getQuality();
+    const { maxPixelRatio, shadowMapSize, scatteredRocks } = getQuality();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
+    setScatteredRockCount(scatteredRocks);
 
     sun.shadow.mapSize.setScalar(shadowMapSize);
     sun.shadow.map?.dispose();

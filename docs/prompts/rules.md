@@ -74,7 +74,7 @@ position easily hits the dark gap between two tiles. Take the median color of ea
 (times 100), the smallest distance between crust, crater and sand must be at least **16**, and at least
 **13** with simulated protanopia, deuteranopia and tritanopia (Machado 2009, severity 1, applied to
 linear RGB). That is the level of the game before phase 1 (16.2 and 13.2). Phase 1 reaches 17.1 and 14.3,
-phase 2 reaches 19.7 and 15.7. Also check that every tile is closest to the color of its own type.
+phase 2 reaches 19.7 and 15.7, and phase 3 reaches 18.4 and 14.7. Also check that every tile is closest to the color of its own type.
 
 **Speed.** Measure alone, with nothing else using the graphics chip: two browsers at once make the
 numbers useless. Budgets on a laptop with integrated graphics (AMD Radeon 740M), 1280x800, Medium:

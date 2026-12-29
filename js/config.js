@@ -14,7 +14,7 @@ export const TERRAIN = Object.freeze({
 
 export const TERRAIN_COLORS = Object.freeze({
     [TERRAIN.CRUST]: '#7d4a36',
-    [TERRAIN.CRATER]: '#40302a',
+    [TERRAIN.CRATER]: '#382923',
     [TERRAIN.SAND]: '#c8935f',
     [TERRAIN.BOULDER]: '#111111'
 });

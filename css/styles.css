@@ -54,7 +54,7 @@ body, html {
 .learn-cell { width: 30px; height: 30px; transition: all 0.2s ease; position: relative;}
 @media (min-width: 768px) { .learn-cell { width: 40px; height: 40px; } }
 .learn-crust { background-color: #7d4a36; }
-.learn-crater { background-color: #40302a; }
+.learn-crater { background-color: #382923; }
 .learn-sand { background-color: #c8935f; }
 .learn-boulder { background-color: #111111; border: 1px solid #333; }
 .learn-visited::after { content: ''; position: absolute; inset: 2px; background-color: #45a29e; opacity: 0.6; }

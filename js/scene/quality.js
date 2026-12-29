@@ -3,9 +3,9 @@ import { loadValue, saveValue } from '../core/storage.js';
 
 /** Graphics settings, from fastest to sharpest. */
 export const QUALITY_LEVELS = Object.freeze({
-    low: { label: 'Low', maxPixelRatio: 1, shadowMapSize: 1024 },
-    medium: { label: 'Medium', maxPixelRatio: 1.5, shadowMapSize: 2048 },
-    high: { label: 'High', maxPixelRatio: 2, shadowMapSize: 2048 }
+    low: { label: 'Low', maxPixelRatio: 1, shadowMapSize: 1024, scatteredRocks: 60 },
+    medium: { label: 'Medium', maxPixelRatio: 1.5, shadowMapSize: 2048, scatteredRocks: 150 },
+    high: { label: 'High', maxPixelRatio: 2, shadowMapSize: 2048, scatteredRocks: 250 }
 });
 
 /** Falls back to medium if the saved value is missing or invalid. */

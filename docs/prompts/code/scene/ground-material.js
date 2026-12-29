@@ -60,9 +60,9 @@ export function createGroundMaterial(sets) {
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = arm.g;')
             .replace('#include <normal_fragment_maps>', `
                 vec3 bump = (${blend((i) => `texture2D(normalMaps[${i}], groundUv).xyz`)}) * 2.0 - 1.0;
-                // The texture's axes are world x and -z, because its UVs come from the position.
+                // The texture's axes are world x and z, because its UVs come from the position.
                 vec3 tangent = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
-                vec3 bitangent = normalize((viewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz);
+                vec3 bitangent = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
                 normal = normalize(normal * bump.z + 1.2 * (tangent * bump.x + bitangent * bump.y));`)
             .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= arm.r * vGround.w;');
     };

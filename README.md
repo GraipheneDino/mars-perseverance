@@ -42,9 +42,10 @@ js/data/        Levels, simulator maps, algorithm articles, rover skins
 js/core/        Game logic. No DOM or Three.js, so it runs in Node. Includes the compiled engine
 js/research/    Benchmark Lab: benchmark, statistics, export. Also runs in Node
 engine/         Rust source of the engine: searches, route planning, map generation
-js/scene/       Three.js: engine, sky, camera, level, rover models, pointer input
+js/scene/       Three.js: engine, sky, ground, rocks, camera, level, rover models, pointer input
 js/ui/          One module per view or modal, plus the router, drawing and shared helpers
-tools/          Command-line benchmark
+assets/         Ground textures, rock, elevation data and rover model
+tools/          Command-line benchmark, and tools/assets/, which rebuilds the assets
 docs/           Research guide
 tests/          Unit tests for js/core and js/research
 ```
@@ -70,6 +71,23 @@ sh build.sh   # compiles and replaces js/core/engine.wasm
 
 Commit `engine.wasm` together with the source. `npm test` checks the compiled engine, including that
 its results have not changed since version 1.1.0.
+
+## Assets
+
+The game includes its finished assets and shows plain colors and simple rocks until they have loaded.
+To change one, edit the scripts in `tools/assets/`, which have their own dependencies, and rebuild it:
+
+```sh
+cd tools/assets
+npm install
+node ground.mjs   # downloads the sources and writes to assets/
+```
+
+The ground textures and the rock come from [Poly Haven](https://polyhaven.com) (CC0). The hills show
+real elevation data of Jezero Crater from the USGS Astrogeology Science Center.
+
+`js/scene/ground-material.js` colors the textures with `TERRAIN_COLORS`, so the ground always matches
+the 2D maps.
 
 ## Tests and publishing
 

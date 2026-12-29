@@ -14,14 +14,14 @@ const MARKER_STYLES = {
     player: {
         geometry: createFlatGeometry(0.6),
         material: new THREE.MeshBasicMaterial({ color: 0x66fcf1, transparent: true, opacity: 0.7, toneMapped: false }),
-        lift: 0.51
+        lift: 0.56
     },
     visited: {
-        geometry: createFlatGeometry(0.8),
+        geometry: createFlatGeometry(0.6), // Raised ground next to a wider one would cut it off.
         material: new THREE.MeshBasicMaterial({
             color: 0x45a29e, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false
         }),
-        lift: 0.505
+        lift: 0.555
     },
     route: {
         geometry: new THREE.BoxGeometry(0.5, 0.5, 0.5),
