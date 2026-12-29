@@ -1,59 +1,37 @@
 import * as THREE from 'three';
-import { TERRAIN, TERRAIN_COLORS } from '../config.js';
+import { TERRAIN } from '../config.js';
 import { camera } from './camera.js';
-import { getWorldPosition, TILE_SURFACE } from './coordinates.js';
-import { spawnDust, updateDust } from './dust.js';
-import { isWebGLAvailable, onFrame, removeAndDispose, scene } from './engine.js';
+import { getWorldPosition } from './coordinates.js';
+import { CRUISE_SPEED } from './drive-plan.js';
+import { clearDust, updateDust } from './dust.js';
+import { isWebGLAvailable, onFrame, scene } from './engine.js';
+import { showBoard } from './ground.js';
 import { clearMarkers, updateMarkers } from './path-markers.js';
-import { animateHover, createRover } from './rover-model.js';
+import { createPickups, restorePickups, updatePickups } from './pickups.js';
+import { animateHover, getRover } from './rover-model.js';
+import { placeAtStart, startDrive } from './rover-motion.js';
+import { setMotorSpeed } from './sound.js';
+import { clearTracks } from './tracks.js';
 
-// Per 60th of a second (see onFrame)
-const DRIVE_SPEED = 0.08; // Tiles
-const MAX_DRIVE_STEPS = 360; // Long routes speed up to finish within 6 seconds
-const DUST_CHANCE = 0.4; // While on sand
-const ROVER_START_ANGLE = Math.PI / 4;
-
-function createTerrainMaterial(terrain, roughness) {
-    return new THREE.MeshStandardMaterial({ color: TERRAIN_COLORS[terrain], roughness, flatShading: true });
-}
-
-const TERRAIN_MATERIALS = {
-    [TERRAIN.CRUST]: createTerrainMaterial(TERRAIN.CRUST, 0.9),
-    [TERRAIN.CRATER]: createTerrainMaterial(TERRAIN.CRATER, 1),
-    [TERRAIN.SAND]: createTerrainMaterial(TERRAIN.SAND, 0.7),
-    [TERRAIN.BOULDER]: createTerrainMaterial(TERRAIN.BOULDER, 1)
-};
-
+// Invisible shapes that getTileAt() tests. The ground itself has too many triangles for that.
 // The top face sits at TILE_SURFACE. The base extends down into the ground.
 const TILE_GEOMETRY = new THREE.BoxGeometry(0.95, 2.5, 0.95).translate(0, -0.75, 0);
 const BOULDER_GEOMETRY = new THREE.DodecahedronGeometry(0.48);
 
-const WAYPOINT = {
-    geometry: new THREE.OctahedronGeometry(0.3),
-    material: new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x0088ff, transparent: true, opacity: 0.8 }),
-    lift: 0.6
-};
-const BATTERY = {
-    geometry: new THREE.BoxGeometry(0.4, 0.1, 0.4),
-    material: new THREE.MeshStandardMaterial({ color: 0x33ff33, emissive: 0x00aa00 }),
-    lift: 0.55
-};
-
 const raycaster = new THREE.Raycaster();
 
+let grid = null;
 let tiles = [];
-let pickups = [];
+let pickups = null;
 let rover = null;
-let flag = null;
 
-/** The rover's current drive, or null when parked. */
+/** The rover's current drive, or null when parked: { move, onComplete }. */
 let drive = null;
 
-function addTileMesh(geometry, terrain, position, tile) {
-    const mesh = new THREE.Mesh(geometry, TERRAIN_MATERIALS[terrain]);
+function addTileMesh(geometry, position, tile) {
+    const mesh = new THREE.Mesh(geometry);
     mesh.position.copy(position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.visible = false; // The raycaster still finds it.
     mesh.userData = tile;
     scene.add(mesh);
     tiles.push(mesh);
@@ -62,43 +40,15 @@ function addTileMesh(geometry, terrain, position, tile) {
 
 function addTile(tile) {
     if (tile.cost !== TERRAIN.BOULDER) {
-        addTileMesh(TILE_GEOMETRY, tile.cost, getWorldPosition(tile, tile.cost), tile);
+        addTileMesh(TILE_GEOMETRY, getWorldPosition(tile, tile.cost), tile);
         return;
     }
 
     // Boulders rest on a crust pedestal.
-    addTileMesh(TILE_GEOMETRY, TERRAIN.CRUST, getWorldPosition(tile, TERRAIN.CRUST), tile);
-    const boulder = addTileMesh(BOULDER_GEOMETRY, TERRAIN.BOULDER, getWorldPosition(tile, TERRAIN.BOULDER), tile);
+    addTileMesh(TILE_GEOMETRY, getWorldPosition(tile, TERRAIN.CRUST), tile);
+    const boulder = addTileMesh(BOULDER_GEOMETRY, getWorldPosition(tile, TERRAIN.BOULDER), tile);
     boulder.rotation.set(Math.random(), Math.random(), Math.random());
     boulder.scale.set(1, 1.5, 1);
-}
-
-function addPickup({ geometry, material, lift }, position, grid) {
-    const pickup = new THREE.Mesh(geometry, material);
-    pickup.position.copy(getWorldPosition(position, grid[position.r][position.c], lift));
-    scene.add(pickup);
-    pickups.push(pickup);
-}
-
-function createFlag() {
-    const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8),
-        new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 })
-    );
-    pole.position.y = 0.75;
-    pole.castShadow = true;
-
-    const fabric = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.5, 0.35).translate(0.25, 0, 0),
-        new THREE.MeshStandardMaterial({ color: 0xff3333, side: THREE.DoubleSide })
-    );
-    fabric.position.y = 1.3;
-    fabric.castShadow = true;
-
-    const group = new THREE.Group();
-    group.add(pole, fabric);
-    group.userData.fabric = fabric;
-    return group;
 }
 
 /**
@@ -109,38 +59,36 @@ function createFlag() {
  */
 export function showLevel(level, skinId) {
     clearLevel();
-    const { grid, start, end, waypoint, batteries = [] } = level;
+    ({ grid } = level);
 
     grid.forEach((row, r) => row.forEach((cost, c) => addTile({ r, c, cost })));
-    if (waypoint) addPickup(WAYPOINT, waypoint, grid);
-    batteries.forEach((battery) => addPickup(BATTERY, battery, grid));
+    showBoard(grid);
+    pickups = createPickups(level);
+    scene.add(pickups);
 
-    rover = createRover(skinId);
+    rover = getRover(skinId);
     scene.add(rover);
     parkRover(level);
-
-    flag = createFlag();
-    flag.position.copy(getWorldPosition(end, grid[end.r][end.c]));
-    scene.add(flag);
 }
 
 export function clearLevel() {
     drive = null;
     clearMarkers();
-    scene.remove(...tiles, ...pickups);
+    clearTracks();
+    clearDust();
+    showBoard(null);
+    scene.remove(...tiles);
+    if (rover) scene.remove(rover, pickups);
     tiles = [];
-    pickups = [];
-    if (rover) removeAndDispose(rover);
-    if (flag) removeAndDispose(flag);
     rover = null;
-    flag = null;
+    pickups = null;
 }
 
-/** Stops the rover and returns it to the starting tile. */
-export function parkRover({ grid, start }) {
+/** Stops the rover, returns it to the starting tile and restores what it collected. */
+export function parkRover(level) {
     drive = null;
-    rover.position.copy(getWorldPosition(start, grid[start.r][start.c], TILE_SURFACE));
-    rover.rotation.set(0, ROVER_START_ANGLE, 0);
+    placeAtStart(rover, level);
+    restorePickups();
 }
 
 /** Drives the rover along a path. Without WebGL, completes immediately. */
@@ -149,33 +97,19 @@ export function driveRover(path, onComplete) {
         onComplete();
         return;
     }
-    const speed = Math.max(DRIVE_SPEED, path.length / MAX_DRIVE_STEPS);
-    drive = { path, speed, index: 0, progress: 0, onComplete };
+    drive = { move: startDrive(rover, grid, path), onComplete };
 }
 
 function updateDrive(step) {
-    drive.progress += drive.speed * step;
-    while (drive.progress >= 1 && drive.index < drive.path.length - 1) {
-        drive.progress--;
-        drive.index++;
-    }
+    const { x, z } = rover.position;
+    const hasArrived = drive.move(step);
+    const moved = Math.hypot(rover.position.x - x, rover.position.z - z);
+    if (step > 0) setMotorSpeed(moved / step / CRUISE_SPEED);
+    if (!hasArrived) return;
 
-    const from = drive.path[drive.index];
-    const to = drive.path[drive.index + 1];
-
-    if (!to) {
-        rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE));
-        const { onComplete } = drive;
-        drive = null;
-        onComplete();
-        return;
-    }
-
-    const target = getWorldPosition(to, to.cost, TILE_SURFACE);
-    rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE)).lerp(target, drive.progress);
-    rover.lookAt(target.x, rover.position.y, target.z);
-
-    if (from.cost === TERRAIN.SAND && Math.random() < DUST_CHANCE * step) spawnDust(rover.position);
+    const { onComplete } = drive;
+    drive = null;
+    onComplete();
 }
 
 /**
@@ -194,10 +128,12 @@ export function getTileAt(clientX, clientY) {
 
 onFrame((step) => {
     if (drive) updateDrive(step);
-    else if (rover) animateHover(rover);
+    else setMotorSpeed(0);
+    if (rover) {
+        animateHover(rover);
+        updatePickups(step, drive && rover.position);
+    }
 
     updateDust(step);
-    updateMarkers(step);
-    pickups.forEach((pickup) => { pickup.rotation.y += 0.02 * step; });
-    if (flag) flag.userData.fabric.rotation.y = Math.sin(Date.now() * 0.003) * 0.3;
+    updateMarkers();
 });

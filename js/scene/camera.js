@@ -5,7 +5,7 @@ const ORBIT_SPEED = 0.005;
 const RADIUS_RANGE = [5, 50];
 const PHI_RANGE = [0.1, Math.PI / 2.1]; // Stay above the ground.
 
-/** Corners of the box enclosing the grid, the rover and the flag. */
+/** Corners of the box enclosing the grid, the rover and most of the relay. */
 const GRID_CORNERS = [-5, 5].flatMap((x) => [-0.5, 1.5].flatMap((y) => [-5, 5].map((z) => [x, y, z])));
 
 const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
@@ -18,7 +18,7 @@ const orbit = {
     phi: DEFAULT_PHI
 };
 
-export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
 applyOrbit();
 
 function applyOrbit() {

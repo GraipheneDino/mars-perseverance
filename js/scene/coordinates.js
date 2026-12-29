@@ -4,7 +4,7 @@ import { GRID_SIZE, TERRAIN } from '../config.js';
 /** Centers the grid on the world origin. Tiles are one unit wide. */
 const GRID_OFFSET = -(GRID_SIZE - 1) / 2;
 
-const TERRAIN_HEIGHTS = {
+export const TERRAIN_HEIGHTS = {
     [TERRAIN.CRUST]: 0,
     [TERRAIN.CRATER]: -0.15,
     [TERRAIN.SAND]: 0.15,

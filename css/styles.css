@@ -8,6 +8,9 @@ body, html {
 
 #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
 
+/* Slightly darker corners, like a camera lens */
+#webgl-container::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 60%, rgba(10, 3, 0, 0.35) 100%); }
+
 #ui-layer {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
     pointer-events: none;
@@ -35,6 +38,10 @@ body, html {
 }
 .cyber-btn:active { transform: scale(0.98); }
 
+.sound-button { padding: 4px 12px; border: 1px solid rgba(69, 162, 158, 0.5); border-radius: 4px; color: #45a29e; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sound-button[aria-pressed='true'] { border-color: #66fcf1; color: #66fcf1; }
+.sound-button:hover { background-color: rgba(69, 162, 158, 0.2); }
+
 .level-card { transition: all 0.3s ease; }
 .level-card:hover { transform: translateY(-5px); border-color: #66fcf1; box-shadow: 0 10px 20px rgba(102, 252, 241, 0.15); }
 .locked-level { opacity: 0.5; filter: grayscale(1); cursor: pointer; }
@@ -53,9 +60,9 @@ body, html {
 /* Learning Grid */
 .learn-cell { width: 30px; height: 30px; transition: all 0.2s ease; position: relative;}
 @media (min-width: 768px) { .learn-cell { width: 40px; height: 40px; } }
-.learn-crust { background-color: #7a3b2e; }
-.learn-crater { background-color: #4a2618; }
-.learn-sand { background-color: #c86b24; }
+.learn-crust { background-color: #7d4a36; }
+.learn-crater { background-color: #382923; }
+.learn-sand { background-color: #c8935f; }
 .learn-boulder { background-color: #111111; border: 1px solid #333; }
 .learn-visited::after { content: ''; position: absolute; inset: 2px; background-color: #45a29e; opacity: 0.6; }
 .learn-path::after { content: ''; position: absolute; inset: 4px; background-color: #fce81a; box-shadow: 0 0 10px #fce81a; z-index: 10; border-radius: 2px;}
@@ -105,6 +112,9 @@ body, html {
 .chart-tooltip-heading { margin-bottom: 2px; font-size: 12px; }
 .chart-tooltip strong { color: #ffffff; }
 
+/* Rendering costs, shown with ?stats in the address */
+.stats { position: absolute; left: 8px; bottom: 8px; z-index: 20; padding: 4px 8px; background-color: #0b0c10; color: #66fcf1; font: 12px monospace; pointer-events: none; }
+
 /* Toast */
 #message-toast { background-color: #7f1d1d; border-color: #ef4444; box-shadow: 0 0 15px rgba(220, 38, 38, 0.5); }
 #message-toast.toast-success { background-color: #134e4a; border-color: #66fcf1; box-shadow: 0 0 15px rgba(102, 252, 241, 0.4); }
@@ -113,6 +123,9 @@ body, html {
 
 /* Small screens: shrink the header to one row in game, to leave room for the board. */
 @media (max-width: 767px) {
+    .sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* Only for screen readers */
+    .sound-button { position: absolute; bottom: 12px; right: 12px; padding: 6px 10px; }
+    [data-view='game'] .sound-button { position: static; margin-left: 8px; }
     [data-view='game'] header { flex-direction: row; }
     [data-view='game'] header h1 { font-size: 0.9rem; line-height: 1.2; }
     [data-view='game'] .brand-icon,

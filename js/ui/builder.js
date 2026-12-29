@@ -111,7 +111,7 @@ function selectTool(event) {
 
 function deployMission() {
     if (!mission.start || !mission.end) {
-        showToast('Place both a Rover and a Flag to deploy.');
+        showToast('Place both a Rover and a Relay to deploy.');
         return;
     }
     if (planRoute(mission, 'astar').cost === Infinity) {
