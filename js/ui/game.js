@@ -76,7 +76,7 @@ function addToPath({ r, c, cost }) {
     const isWaypoint = isSamePosition({ r, c }, level.waypoint);
     const isBattery = (level.batteries ?? []).some((battery) => isSamePosition(battery, { r, c }));
     path.push({ r, c, cost, isWaypoint, isBattery });
-    addMarker('player', { r, c }, cost);
+    addMarker('player', { r, c });
     renderPlayerCost();
 
     if (!isSamePosition({ r, c }, level.end)) return;
@@ -188,15 +188,13 @@ function finishEvaluation(algorithm, route) {
 
 /** Shows the tiles the AI explored, then its route, then calls onComplete. */
 function playRoute({ visitedOrder, path: route }, onComplete) {
-    const getTerrain = ({ r, c }) => level.grid[r][c];
-
     visitedOrder.forEach((node, index) => {
-        timers.schedule(() => addMarker('visited', node, getTerrain(node)), index * VISIT_INTERVAL_MS);
+        timers.schedule(() => addMarker('visited', node), index * VISIT_INTERVAL_MS);
     });
 
     const routeStart = visitedOrder.length * VISIT_INTERVAL_MS + ROUTE_DELAY_MS;
     route.forEach((node, index) => {
-        timers.schedule(() => addMarker('route', node, getTerrain(node)), routeStart + index * ROUTE_INTERVAL_MS);
+        timers.schedule(() => addMarker('route', node), routeStart + index * ROUTE_INTERVAL_MS);
     });
 
     timers.schedule(onComplete, routeStart + route.length * ROUTE_INTERVAL_MS + SCORE_DELAY_MS);

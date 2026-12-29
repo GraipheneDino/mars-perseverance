@@ -14,6 +14,8 @@ continue an unfinished path from its last tile. Drag the background to orbit; sc
 zoom. Efficiency compares your battery drain with the best possible route, and 80% unlocks the
 next sector.
 
+Sound is off until you press the Sound button in the header.
+
 ## Running
 
 The app uses ES modules, which browsers only load over HTTP, so opening `index.html` directly from
@@ -42,7 +44,7 @@ js/data/        Levels, simulator maps, algorithm articles, rover skins
 js/core/        Game logic. No DOM or Three.js, so it runs in Node. Includes the compiled engine
 js/research/    Benchmark Lab: benchmark, statistics, export. Also runs in Node
 engine/         Rust source of the engine: searches, route planning, map generation
-js/scene/       Three.js: engine, sky, ground, rocks, camera, level, rover models, pointer input
+js/scene/       Three.js: engine, sky, ground, rocks, camera, level, rovers, pickups, pointer input. Also sound
 js/ui/          One module per view or modal, plus the router, drawing and shared helpers
 assets/         Ground textures, rock, elevation data and rover model
 tools/          Command-line benchmark, and tools/assets/, which rebuilds the assets
@@ -72,9 +74,10 @@ sh build.sh   # compiles and replaces js/core/engine.wasm
 Commit `engine.wasm` together with the source. `npm test` checks the compiled engine, including that
 its results have not changed since version 1.1.0.
 
-## Assets
+## Assets and credits
 
-The game includes its finished assets and shows plain colors and simple rocks until they have loaded.
+The game includes its finished assets. They load one after another once the menu is visible. Until then,
+the game shows plain colors and simple rocks.
 To change one, edit the scripts in `tools/assets/`, which have their own dependencies, and rebuild it:
 
 ```sh

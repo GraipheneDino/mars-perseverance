@@ -62,6 +62,7 @@
                 </div>
                 <button type="button" id="btn-back-menu" class="cyber-btn px-3 py-1 rounded text-xs font-bold">Abort</button>
             </div>
+            <button type="button" id="btn-sound" class="sound-button" aria-pressed="false" hidden><span id="sound-icon" aria-hidden="true">🔇</span> <span class="sound-label">Sound</span></button>
         </header>
 
         <!-- VIEW 1: Level Selection -->
@@ -84,6 +85,7 @@
 
                 <div class="mt-10 text-center border-t border-[#45a29e]/30 pt-8 pb-12">
                     <button type="button" id="btn-open-builder" class="cyber-btn px-8 py-3 rounded font-bold text-lg md:text-xl">🛠️ Architect Custom Sector</button>
+                    <p class="mt-8"><button type="button" id="btn-open-credits" class="text-sm text-[#45a29e] underline hover:text-[#66fcf1]">Credits</button></p>
                 </div>
             </div>
         </div>
@@ -165,7 +167,7 @@
                 <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#c8935f] text-white" data-tool="5">Sand (5)</button>
                 <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#111111] text-white border border-[#444]" data-tool="999">Boulder (Wall)</button>
                 <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#cccccc] text-black" data-tool="start">Rover</button>
-                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#ff3333] text-white" data-tool="end">Flag</button>
+                <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#ff3333] text-white" data-tool="end">Relay</button>
                 <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#0088ff] text-white" data-tool="waypoint">Sci Core (W)</button>
                 <button type="button" class="builder-tool px-3 py-1 rounded text-xs font-bold bg-[#33ff33] text-black" data-tool="battery">Battery (B)</button>
             </div>
@@ -211,11 +213,11 @@
                             <span class="text-red-400">Boulder (Impassable)</span>
                         </li>
                         <li class="flex items-center gap-3 mt-2 pt-2 border-t border-[#1f2833]">
-                            <div class="w-4 h-4 bg-[#0088ff] border border-[#66fcf1] shadow-[0_0_8px_rgba(102,252,241,0.6)]"></div>
+                            <div class="w-4 h-4 rounded-full border-[3px] border-[#1fa2ff] shadow-[0_0_8px_rgba(102,252,241,0.6)]"></div>
                             <span class="text-[#66fcf1]">Science Core (Mandatory)</span>
                         </li>
                         <li class="flex items-center gap-3">
-                            <div class="w-4 h-4 bg-[#33ff33] border border-[#fce81a] shadow-[0_0_8px_rgba(51,255,51,0.6)]"></div>
+                            <div class="w-4 h-4 rounded-full border-[3px] border-[#33ff33] shadow-[0_0_8px_rgba(51,255,51,0.6)]"></div>
                             <span class="text-[#33ff33]">Battery (-10 Total Cost)</span>
                         </li>
                     </ul>
@@ -393,6 +395,18 @@
                 <p class="text-center text-sm text-[#45a29e] mb-6">Classified sector access codes.</p>
                 <div id="passcode-list" class="overflow-y-auto flex-1 space-y-2 mb-6 pr-2"></div>
                 <button type="button" id="btn-close-passcode-db" class="w-full py-3 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded uppercase tracking-wider font-bold transition">Close Database</button>
+            </div>
+        </div>
+
+        <div id="credits-modal" role="dialog" aria-modal="true" aria-labelledby="credits-title" class="absolute inset-0 bg-[#050505]/90 backdrop-blur-md hidden items-center justify-center interactive-ui z-50 p-4">
+            <div class="glass-panel border-[#45a29e]/50 rounded-xl max-w-md w-full p-8">
+                <h2 id="credits-title" class="text-2xl font-bold text-center text-white mb-6 uppercase tracking-widest">Credits</h2>
+                <ul class="space-y-4 mb-8 text-slate-300">
+                    <li><strong class="block text-white">3D model of Perseverance</strong><a href="https://science.nasa.gov/resource/mars-perseverance-rover-3d-model/" target="_blank" rel="noopener" class="text-[#66fcf1] underline">NASA/JPL-Caltech</a>. NASA does not endorse this game.</li>
+                    <li><strong class="block text-white">Elevation of Jezero Crater</strong>USGS Astrogeology Science Center</li>
+                    <li><strong class="block text-white">Textures and rock</strong><a href="https://polyhaven.com" target="_blank" rel="noopener" class="text-[#66fcf1] underline">Poly Haven</a> (CC0)</li>
+                </ul>
+                <button type="button" id="btn-close-credits" class="w-full py-3 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded uppercase tracking-wider font-bold transition">Close</button>
             </div>
         </div>
 

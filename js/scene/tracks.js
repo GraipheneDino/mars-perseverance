@@ -1,23 +1,18 @@
-import * as THREE from 'three';
-import { GRID_SIZE, TERRAIN } from '../config.js';
+import { TERRAIN } from '../config.js';
+import { createBoardCanvas } from './board-canvas.js';
 
-const MAP_SIZE = 1024; // Pixels
 const TRACK_WIDTH = 0.09; // Tiles
 const TREAD_PATTERN = [0.05, 0.03]; // Print and gap, in tiles
 const DEPTH = { [TERRAIN.SAND]: 0.85, [TERRAIN.CRATER]: 1, [TERRAIN.CRUST]: 0.75 };
 
-const canvas = Object.assign(document.createElement('canvas'), { width: MAP_SIZE, height: MAP_SIZE });
-const context = canvas.getContext('2d');
-context.scale(MAP_SIZE / GRID_SIZE, MAP_SIZE / GRID_SIZE); // 1 unit is 1 tile.
-context.translate(GRID_SIZE / 2, GRID_SIZE / 2); // The origin is the center of the board, as in the world.
+const { context, texture, clear } = createBoardCanvas();
 context.lineWidth = TRACK_WIDTH;
 context.setLineDash(TREAD_PATTERN);
 
 let isEmpty = true;
 
 /** Its alpha is the depth of the wheel tracks on the board. The ground's material reads it. */
-export const trackMap = new THREE.CanvasTexture(canvas);
-trackMap.flipY = false; // Down in the canvas is +z in the world.
+export const trackMap = texture;
 
 /**
  * Adds a piece of track for one wheel.
@@ -40,7 +35,6 @@ export function drawTrack(from, to, terrain, distance) {
 
 export function clearTracks() {
     if (isEmpty) return;
-    context.clearRect(-GRID_SIZE / 2, -GRID_SIZE / 2, GRID_SIZE, GRID_SIZE);
-    trackMap.needsUpdate = true;
+    clear();
     isEmpty = true;
 }

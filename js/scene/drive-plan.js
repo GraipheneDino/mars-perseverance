@@ -1,5 +1,5 @@
 /** Durations are in 60ths of a second (see onFrame), distances in tiles. */
-const CRUISE_SPEED = 0.08;
+export const CRUISE_SPEED = 0.08;
 const MAX_DURATION = 360; // Long routes speed up to finish within 6 seconds.
 const RAMP_LENGTH = 1.5; // Distance over which the rover accelerates and brakes
 

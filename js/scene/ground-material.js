@@ -25,14 +25,16 @@ const addTerrain = (i) => `
  * color in TERRAIN_COLORS. So the ground always matches the 2D maps, whatever texture is used.
  *
  * @param {{ color: THREE.Texture, normal: THREE.Texture, arm: THREE.Texture }[]} sets Crust, crater, sand.
- * @param {{ value: number }} borderStrength How dark the tile borders are, from 0 to 1. Can change later.
- * @param {THREE.Texture} trackMap Covers the board. Its alpha is the depth of the wheel tracks.
+ * @param {object} controls Their values can change later.
+ * @param {{ value: number }} controls.borderStrength How dark the tile borders are, from 0 to 1.
+ * @param {{ value: number }} controls.textureStrength From 0, plain colors, to 1.
+ * @param {{ value: THREE.Texture }} controls.trackMap Covers the board. Its alpha is the depth of the wheel tracks.
+ * @param {{ value: THREE.Texture }} controls.routeMap Covers the board. Drawings that ignore light and shadow.
  */
-export function createGroundMaterial(sets, borderStrength, trackMap) {
+export function createGroundMaterial(sets, controls) {
     const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const uniforms = {
-        borderStrength,
-        trackMap: { value: trackMap },
+        ...controls,
         colorMaps: { value: sets.map(({ color }) => color) },
         normalMaps: { value: sets.map(({ normal }) => normal) },
         armMaps: { value: sets.map(({ arm }) => arm) },
@@ -60,7 +62,9 @@ export function createGroundMaterial(sets, borderStrength, trackMap) {
                 uniform sampler2D armMaps[3]; // Ambient occlusion, roughness, metalness
                 uniform vec3 terrainColors[3];
                 uniform float borderStrength;
+                uniform float textureStrength;
                 uniform sampler2D trackMap;
+                uniform sampler2D routeMap;
                 varying vec4 vGround;
                 varying vec2 vGroundPosition;`)
             .replace('#include <map_fragment>', `
@@ -71,10 +75,13 @@ export function createGroundMaterial(sets, borderStrength, trackMap) {
                 vec3 bump = vec3(0.0);
                 vec3 groundColor = vec3(0.0);
                 ${[0, 1, 2].map(addTerrain).join('')}
-                diffuseColor.rgb = groundColor;
+                vec3 plainColor = mat3(terrainColors[0], terrainColors[1], terrainColors[2]) * vGround.xyz;
+                diffuseColor.rgb = mix(plainColor, groundColor, textureStrength);
+                arm = mix(vec3(1.0, 0.92, 0.0), arm, textureStrength);
+                bump = mix(vec3(0.5, 0.5, 1.0), bump, textureStrength);
 
                 // Around the board, the same texture at another scale hides that it repeats.
-                float broadShare = 0.6 * smoothstep(6.0, 14.0, length(vGroundPosition));
+                float broadShare = 0.6 * textureStrength * smoothstep(6.0, 14.0, length(vGroundPosition));
                 if (broadShare > 0.0) {
                     vec2 broadUv = groundUv.yx * 0.17;
                     vec3 broad = textureGrad(colorMaps[0], broadUv, gradientX.yx * 0.17, gradientY.yx * 0.17).rgb
@@ -96,7 +103,12 @@ export function createGroundMaterial(sets, borderStrength, trackMap) {
                 vec3 tangent = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
                 vec3 bitangent = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
                 normal = normalize(normal * bump.z + 1.2 * (tangent * bump.x + bitangent * bump.y));`)
-            .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= arm.r * vGround.w;');
+            .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= arm.r * vGround.w;')
+            // After lighting and tone mapping, so that the routes keep the colors of the interface.
+            .replace('#include <tonemapping_fragment>', `
+                #include <tonemapping_fragment>
+                vec4 route = texture2D(routeMap, boardUv);
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, route.rgb, route.a * isOnBoard);`);
     };
     return material;
 }

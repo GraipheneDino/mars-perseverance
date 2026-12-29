@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { camera, updateCameraAspect } from './camera.js';
-import { createLandscape } from './ground.js';
+import { createLandscape, updateGround } from './ground.js';
 import { getQuality } from './quality.js';
 import { setScatteredRockCount } from './rocks.js';
 import { createSky, createSkyLight, HORIZON_COLOR, SUN_DIRECTION } from './sky.js';
@@ -45,13 +45,11 @@ export function onFrame(callback) {
     frameCallbacks.push(callback);
 }
 
-/** Removes an object and frees its GPU resources. Only for objects that share none with others. */
-export function removeAndDispose(object) {
-    scene.remove(object);
-    object.traverse((child) => {
-        child.geometry?.dispose();
-        child.material?.dispose();
-    });
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Whether decorative movement should be left out. */
+export function prefersReducedMotion() {
+    return reducedMotion.matches;
 }
 
 /**
@@ -139,6 +137,7 @@ function renderFrame() {
 
     timer.update();
     const step = Math.min(timer.getDelta() * REFERENCE_FPS, MAX_FRAME_STEP);
+    updateGround(step);
     frameCallbacks.forEach((callback) => callback(step));
     renderer.render(scene, camera);
     updateStats?.();

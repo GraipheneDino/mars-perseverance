@@ -13,6 +13,8 @@ const SINK_DEPTH = 0.05; // Share of a rock's width that is below the ground
 const CLEAR_DISTANCE = 6;
 /** Beyond 30 units the hills begin, which sampleGround() doesn't know. */
 const SCATTER_RADIUS = { inner: 6.2, outer: 29 };
+/** Closer than this, a large rock could block the view when the camera is low. */
+const LARGE_ROCK_DISTANCE = 22;
 
 /** Simple shapes until the rock file has loaded, so that a boulder is never invisible. */
 const placeholder = normalizeGeometry(new THREE.DodecahedronGeometry(1));
@@ -66,7 +68,7 @@ function scatterRocks() {
         const z = Math.sin(angle) * radius;
         if (Math.max(Math.abs(x), Math.abs(z)) < CLEAR_DISTANCE) continue;
 
-        const width = 0.1 + Math.random() ** 4 * (radius > 10 ? 2.2 : 0.5);
+        const width = 0.1 + Math.random() ** 4 * (radius > LARGE_ROCK_DISTANCE ? 2.2 : 0.5);
         placeRock(scatteredRocks, i++, emptyGrid, { x, z, width, stretch: THREE.MathUtils.randFloat(0.8, 1.3) });
     }
 }

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { TERRAIN } from '../config.js';
 import { camera } from './camera.js';
 import { getWorldPosition } from './coordinates.js';
+import { CRUISE_SPEED } from './drive-plan.js';
 import { clearDust, updateDust } from './dust.js';
-import { isWebGLAvailable, onFrame, removeAndDispose, scene } from './engine.js';
+import { isWebGLAvailable, onFrame, scene } from './engine.js';
 import { showBoard } from './ground.js';
 import { clearMarkers, updateMarkers } from './path-markers.js';
+import { createPickups, restorePickups, updatePickups } from './pickups.js';
 import { animateHover, getRover } from './rover-model.js';
 import { placeAtStart, startDrive } from './rover-motion.js';
+import { setMotorSpeed } from './sound.js';
 import { clearTracks } from './tracks.js';
 
 // Invisible shapes that getTileAt() tests. The ground itself has too many triangles for that.
@@ -15,27 +18,12 @@ import { clearTracks } from './tracks.js';
 const TILE_GEOMETRY = new THREE.BoxGeometry(0.95, 2.5, 0.95).translate(0, -0.75, 0);
 const BOULDER_GEOMETRY = new THREE.DodecahedronGeometry(0.48);
 
-// Pickups glow in the colors of the terrain guide. A light base color or tone mapping would wash them out.
-const WAYPOINT = {
-    geometry: new THREE.OctahedronGeometry(0.3),
-    material: new THREE.MeshStandardMaterial({
-        color: 0x004466, emissive: 0x00a0ff, transparent: true, opacity: 0.8, toneMapped: false
-    }),
-    lift: 0.6
-};
-const BATTERY = {
-    geometry: new THREE.BoxGeometry(0.4, 0.1, 0.4),
-    material: new THREE.MeshStandardMaterial({ color: 0x115511, emissive: 0x22dd22, toneMapped: false }),
-    lift: 0.55
-};
-
 const raycaster = new THREE.Raycaster();
 
 let grid = null;
 let tiles = [];
-let pickups = [];
+let pickups = null;
 let rover = null;
-let flag = null;
 
 /** The rover's current drive, or null when parked: { move, onComplete }. */
 let drive = null;
@@ -63,35 +51,6 @@ function addTile(tile) {
     boulder.scale.set(1, 1.5, 1);
 }
 
-function addPickup({ geometry, material, lift }, position) {
-    const pickup = new THREE.Mesh(geometry, material);
-    pickup.position.copy(getWorldPosition(position, grid[position.r][position.c], lift));
-    scene.add(pickup);
-    pickups.push(pickup);
-}
-
-function createFlag() {
-    const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8),
-        new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 })
-    );
-    pole.position.y = 0.75;
-    pole.castShadow = true;
-
-    const fabric = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.5, 0.35).translate(0.25, 0, 0),
-        // The glow stands for sunlight shining through the fabric: the default view shows its shaded side.
-        new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x991111, side: THREE.DoubleSide })
-    );
-    fabric.position.y = 1.3;
-    fabric.castShadow = true;
-
-    const group = new THREE.Group();
-    group.add(pole, fabric);
-    group.userData.fabric = fabric;
-    return group;
-}
-
 /**
  * Replaces the current level, if any.
  *
@@ -100,21 +59,16 @@ function createFlag() {
  */
 export function showLevel(level, skinId) {
     clearLevel();
-    const { end, waypoint, batteries = [] } = level;
     ({ grid } = level);
 
     grid.forEach((row, r) => row.forEach((cost, c) => addTile({ r, c, cost })));
     showBoard(grid);
-    if (waypoint) addPickup(WAYPOINT, waypoint);
-    batteries.forEach((battery) => addPickup(BATTERY, battery));
+    pickups = createPickups(level);
+    scene.add(pickups);
 
     rover = getRover(skinId);
     scene.add(rover);
     parkRover(level);
-
-    flag = createFlag();
-    flag.position.copy(getWorldPosition(end, grid[end.r][end.c]));
-    scene.add(flag);
 }
 
 export function clearLevel() {
@@ -123,19 +77,18 @@ export function clearLevel() {
     clearTracks();
     clearDust();
     showBoard(null);
-    scene.remove(...tiles, ...pickups);
+    scene.remove(...tiles);
+    if (rover) scene.remove(rover, pickups);
     tiles = [];
-    pickups = [];
-    if (rover) scene.remove(rover);
-    if (flag) removeAndDispose(flag);
     rover = null;
-    flag = null;
+    pickups = null;
 }
 
-/** Stops the rover and returns it to the starting tile. */
+/** Stops the rover, returns it to the starting tile and restores what it collected. */
 export function parkRover(level) {
     drive = null;
     placeAtStart(rover, level);
+    restorePickups();
 }
 
 /** Drives the rover along a path. Without WebGL, completes immediately. */
@@ -148,7 +101,11 @@ export function driveRover(path, onComplete) {
 }
 
 function updateDrive(step) {
-    if (!drive.move(step)) return;
+    const { x, z } = rover.position;
+    const hasArrived = drive.move(step);
+    const moved = Math.hypot(rover.position.x - x, rover.position.z - z);
+    if (step > 0) setMotorSpeed(moved / step / CRUISE_SPEED);
+    if (!hasArrived) return;
 
     const { onComplete } = drive;
     drive = null;
@@ -171,10 +128,12 @@ export function getTileAt(clientX, clientY) {
 
 onFrame((step) => {
     if (drive) updateDrive(step);
-    if (rover) animateHover(rover);
+    else setMotorSpeed(0);
+    if (rover) {
+        animateHover(rover);
+        updatePickups(step, drive && rover.position);
+    }
 
     updateDust(step);
-    updateMarkers(step);
-    pickups.forEach((pickup) => { pickup.rotation.y += 0.02 * step; });
-    if (flag) flag.userData.fabric.rotation.y = Math.sin(Date.now() * 0.003) * 0.3;
+    updateMarkers();
 });
