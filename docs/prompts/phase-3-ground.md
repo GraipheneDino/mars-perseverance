@@ -124,7 +124,7 @@ In order of importance. Stop when the budget or your judgment says so:
 
 ## Done when
 
-- [ ] Terrain colors meet the limits in `rules.md`. The trial reached 14.7 and 11.4.
+- [ ] Terrain colors meet the limits in `rules.md`.
 - [ ] From the default camera, someone who doesn't know the level can name the terrain of any tile.
       Check borders in sectors 2, 12 and 15.
 - [ ] `getTileAt` returns the same tile as before for a grid of at least 200 screen points in sector

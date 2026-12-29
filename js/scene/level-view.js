@@ -93,7 +93,8 @@ function createFlag() {
 
     const fabric = new THREE.Mesh(
         new THREE.PlaneGeometry(0.5, 0.35).translate(0.25, 0, 0),
-        new THREE.MeshStandardMaterial({ color: 0xff3333, side: THREE.DoubleSide })
+        // The glow stands for sunlight shining through the fabric: the default view shows its shaded side.
+        new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x991111, side: THREE.DoubleSide })
     );
     fabric.position.y = 1.3;
     fabric.castShadow = true;

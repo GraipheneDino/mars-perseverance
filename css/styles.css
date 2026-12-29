@@ -53,9 +53,9 @@ body, html {
 /* Learning Grid */
 .learn-cell { width: 30px; height: 30px; transition: all 0.2s ease; position: relative;}
 @media (min-width: 768px) { .learn-cell { width: 40px; height: 40px; } }
-.learn-crust { background-color: #7a3b2e; }
-.learn-crater { background-color: #4a2618; }
-.learn-sand { background-color: #c86b24; }
+.learn-crust { background-color: #7d4a36; }
+.learn-crater { background-color: #40302a; }
+.learn-sand { background-color: #c8935f; }
 .learn-boulder { background-color: #111111; border: 1px solid #333; }
 .learn-visited::after { content: ''; position: absolute; inset: 2px; background-color: #45a29e; opacity: 0.6; }
 .learn-path::after { content: ''; position: absolute; inset: 4px; background-color: #fce81a; box-shadow: 0 0 10px #fce81a; z-index: 10; border-radius: 2px;}

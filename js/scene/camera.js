@@ -18,7 +18,7 @@ const orbit = {
     phi: DEFAULT_PHI
 };
 
-export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
 applyOrbit();
 
 function applyOrbit() {

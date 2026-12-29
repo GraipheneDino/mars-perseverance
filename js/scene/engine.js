@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { camera, updateCameraAspect } from './camera.js';
 import { createEnvironment } from './environment.js';
 import { getQuality } from './quality.js';
-
-const MARS_DUST_COLOR = 0xc26842;
+import { createSky, createSkyLight, HORIZON_COLOR, SUN_DIRECTION } from './sky.js';
 
 /** Animation speeds are defined per frame at this rate. */
 const REFERENCE_FPS = 60;
@@ -70,14 +69,16 @@ export function initEngine(container) {
 
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     applyQuality();
     container.appendChild(renderer.domElement);
 
-    scene.background = new THREE.Color(MARS_DUST_COLOR);
-    scene.fog = new THREE.FogExp2(MARS_DUST_COLOR, 0.012);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.2), sun, createEnvironment());
+    scene.environment = createSkyLight(renderer);
+    scene.environmentIntensity = 1.1;
+    scene.fog = new THREE.FogExp2(HORIZON_COLOR, 0.007);
+    scene.add(createSky(), sun, createEnvironment());
     if (new URLSearchParams(window.location.search).has('stats')) updateStats = createStats();
 
     window.addEventListener('resize', handleResize);
@@ -96,10 +97,12 @@ export function applyQuality() {
 }
 
 function createSun() {
-    const light = new THREE.DirectionalLight(0xffddbb, 5);
-    light.position.set(20, 30, -10);
+    const light = new THREE.DirectionalLight(0xffe0c0, 3.4);
+    light.position.copy(SUN_DIRECTION).multiplyScalar(30);
     light.castShadow = true;
-    Object.assign(light.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15 });
+    // Just large enough for the board, so that its shadows stay sharp.
+    Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 10, far: 50 });
+    light.shadow.normalBias = 0.03;
     return light;
 }
 

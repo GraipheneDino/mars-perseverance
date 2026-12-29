@@ -42,7 +42,7 @@ js/data/        Levels, simulator maps, algorithm articles, rover skins
 js/core/        Game logic. No DOM or Three.js, so it runs in Node. Includes the compiled engine
 js/research/    Benchmark Lab: benchmark, statistics, export. Also runs in Node
 engine/         Rust source of the engine: searches, route planning, map generation
-js/scene/       Three.js: engine, camera, level, rover models, pointer input
+js/scene/       Three.js: engine, sky, camera, level, rover models, pointer input
 js/ui/          One module per view or modal, plus the router, drawing and shared helpers
 tools/          Command-line benchmark
 docs/           Research guide

@@ -11,7 +11,7 @@ function createMaterials() {
         blueGlow: standard({ color: 0x004466, emissive: 0x00ccff, toneMapped: false }),
         rust: standard({ color: 0x8b4513, roughness: 1 }),
         mast: standard({ color: 0x888888 }),
-        solarPanel: standard({ color: 0x1a3c5a, roughness: 0.2, metalness: 0.8 }),
+        solarPanel: standard({ color: 0x1a3c5a, roughness: 0.2, metalness: 0.3 }),
         scrapPanel: standard({ color: 0x334455, side: THREE.DoubleSide })
     };
 }

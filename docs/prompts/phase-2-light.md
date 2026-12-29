@@ -70,7 +70,8 @@ sun.shadow.normalBias = 0.03;
 | Boulder | `#111111` | unchanged |
 
 This belongs to the new light. With the old colors, crust and crater become too similar: they score
-11.5 and 8.3, below the limits in `rules.md`. With the new ones, they score 14.7 and 11.0.
+15.2 and 11.7, below the limits in `rules.md`. With the new ones, they score 18.7 and 14.7, and 19.7 and
+15.7 at an exposure of 1.2.
 
 The colors are written in 15 places, and all must stay equal: `TERRAIN_COLORS` in `js/config.js` (3),
 the `.learn-*` classes in `css/styles.css` (3), and `index.html` (9: the simulator legend, the builder
