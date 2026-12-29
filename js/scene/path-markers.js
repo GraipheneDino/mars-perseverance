@@ -6,21 +6,26 @@ function createFlatGeometry(size) {
     return new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
 }
 
-/** Lifts differ slightly so that overlapping flat markers don't flicker. */
+/**
+ * Lifts differ slightly so that overlapping flat markers don't flicker. Markers skip tone mapping,
+ * because they are part of the interface and must keep their exact colors.
+ */
 const MARKER_STYLES = {
     player: {
         geometry: createFlatGeometry(0.6),
-        material: new THREE.MeshBasicMaterial({ color: 0x66fcf1, transparent: true, opacity: 0.7 }),
+        material: new THREE.MeshBasicMaterial({ color: 0x66fcf1, transparent: true, opacity: 0.7, toneMapped: false }),
         lift: 0.51
     },
     visited: {
         geometry: createFlatGeometry(0.8),
-        material: new THREE.MeshBasicMaterial({ color: 0x45a29e, transparent: true, opacity: 0.3, depthWrite: false }),
+        material: new THREE.MeshBasicMaterial({
+            color: 0x45a29e, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false
+        }),
         lift: 0.505
     },
     route: {
         geometry: new THREE.BoxGeometry(0.5, 0.5, 0.5),
-        material: new THREE.MeshBasicMaterial({ color: 0xfce81a, transparent: true, opacity: 0.8 }),
+        material: new THREE.MeshBasicMaterial({ color: 0xfce81a, transparent: true, opacity: 0.8, toneMapped: false }),
         lift: 0.75
     }
 };

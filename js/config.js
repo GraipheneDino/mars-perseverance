@@ -32,6 +32,7 @@ export const RESTORE_PROGRESS = true;
 
 export const STORAGE_KEYS = Object.freeze({
     BEST_SCORES: 'marsBestScores',
+    GRAPHICS_QUALITY: 'marsGraphicsQuality',
     ROVER_SKIN: 'marsRoverSkin',
     UNLOCKED_LEVELS: 'marsUnlockedLevels'
 });

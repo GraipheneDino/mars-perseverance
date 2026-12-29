@@ -105,6 +105,9 @@ body, html {
 .chart-tooltip-heading { margin-bottom: 2px; font-size: 12px; }
 .chart-tooltip strong { color: #ffffff; }
 
+/* Rendering costs, shown with ?stats in the address */
+.stats { position: absolute; left: 8px; bottom: 8px; z-index: 20; padding: 4px 8px; background-color: #0b0c10; color: #66fcf1; font: 12px monospace; pointer-events: none; }
+
 /* Toast */
 #message-toast { background-color: #7f1d1d; border-color: #ef4444; box-shadow: 0 0 15px rgba(220, 38, 38, 0.5); }
 #message-toast.toast-success { background-color: #134e4a; border-color: #66fcf1; box-shadow: 0 0 15px rgba(102, 252, 241, 0.4); }

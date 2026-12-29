@@ -28,14 +28,17 @@ const TERRAIN_MATERIALS = {
 const TILE_GEOMETRY = new THREE.BoxGeometry(0.95, 2.5, 0.95).translate(0, -0.75, 0);
 const BOULDER_GEOMETRY = new THREE.DodecahedronGeometry(0.48);
 
+// Pickups glow in the colors of the terrain guide. A light base color or tone mapping would wash them out.
 const WAYPOINT = {
     geometry: new THREE.OctahedronGeometry(0.3),
-    material: new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x0088ff, transparent: true, opacity: 0.8 }),
+    material: new THREE.MeshStandardMaterial({
+        color: 0x004466, emissive: 0x00a0ff, transparent: true, opacity: 0.8, toneMapped: false
+    }),
     lift: 0.6
 };
 const BATTERY = {
     geometry: new THREE.BoxGeometry(0.4, 0.1, 0.4),
-    material: new THREE.MeshStandardMaterial({ color: 0x33ff33, emissive: 0x00aa00 }),
+    material: new THREE.MeshStandardMaterial({ color: 0x115511, emissive: 0x22dd22, toneMapped: false }),
     lift: 0.55
 };
 

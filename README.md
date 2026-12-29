@@ -28,6 +28,9 @@ npm run benchmark -- --help   # runs experiments from the command line
 The compiled engine is included, so there is no build step and any static host can serve the folder
 as is. Three.js, Tailwind CSS and the font load from CDNs, so an internet connection is required.
 
+If the game runs slowly, choose a lower Graphics setting on the start page. Add `?stats` to the address
+to see draw calls, triangles and the time per frame.
+
 ## Structure
 
 ```

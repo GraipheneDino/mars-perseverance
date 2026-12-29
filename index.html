@@ -16,7 +16,9 @@
     <script type="importmap">
         {
             "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js"
+                "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+                "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
             }
         }
     </script>
@@ -74,6 +76,7 @@
                         <button type="button" id="btn-open-passkey" class="cyber-btn px-6 py-2 rounded font-bold text-sm">🔑 Access Terminal</button>
                         <button type="button" id="btn-open-passcode-db" class="px-6 py-2 border border-[#45a29e] text-[#45a29e] hover:bg-[#45a29e]/20 rounded font-bold text-sm transition">📂 Passcode DB</button>
                         <button type="button" id="btn-open-garage" class="px-6 py-2 border border-[#fce81a] text-[#fce81a] hover:bg-[#fce81a]/20 rounded font-bold text-sm transition">🚙 Rover Garage</button>
+                        <label id="graphics-field" hidden><span class="lab-heading">Graphics</span><select id="graphics-quality" class="w-full p-2 bg-[#0b0c10] text-[#66fcf1] border border-[#45a29e]/50 rounded text-sm"></select></label>
                     </div>
                 </div>
 

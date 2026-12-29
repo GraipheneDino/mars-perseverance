@@ -8,7 +8,7 @@ function createMaterials() {
         dark: standard({ color: 0x222222, roughness: 0.8 }),
         tire: standard({ color: 0x111111, roughness: 0.9 }),
         gold: standard({ color: 0xffaa00, metalness: 0.8, roughness: 0.2 }),
-        blueGlow: standard({ color: 0x00ffff, emissive: 0x00aaff }),
+        blueGlow: standard({ color: 0x004466, emissive: 0x00ccff, toneMapped: false }),
         rust: standard({ color: 0x8b4513, roughness: 1 }),
         mast: standard({ color: 0x888888 }),
         solarPanel: standard({ color: 0x1a3c5a, roughness: 0.2, metalness: 0.8 }),
