@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GRID_SIZE, TERRAIN } from '../config.js';
 import { getWorldPosition } from './coordinates.js';
 import { sampleGround } from './ground-shape.js';
+import { loadModel } from './model-loader.js';
 import { QUALITY_LEVELS } from './quality.js';
 
 const ROCK_URL = 'assets/models/rock.glb';
@@ -85,9 +84,9 @@ function getRealGeometry(mesh) {
 }
 
 async function loadRock() {
-    const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ROCK_URL);
-    scene.updateMatrixWorld(true);
-    const rock = scene.getObjectByProperty('isMesh', true);
+    const model = await loadModel(ROCK_URL);
+    model.updateMatrixWorld(true);
+    const rock = model.getObjectByProperty('isMesh', true);
     const geometry = normalizeGeometry(getRealGeometry(rock));
     for (const mesh of [boulders, scatteredRocks]) {
         const { color } = mesh.material;

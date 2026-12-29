@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { TERRAIN } from '../config.js';
 import { camera } from './camera.js';
-import { getWorldPosition, TILE_SURFACE } from './coordinates.js';
-import { spawnDust, updateDust } from './dust.js';
+import { getWorldPosition } from './coordinates.js';
+import { clearDust, updateDust } from './dust.js';
 import { isWebGLAvailable, onFrame, removeAndDispose, scene } from './engine.js';
 import { showBoard } from './ground.js';
 import { clearMarkers, updateMarkers } from './path-markers.js';
-import { animateHover, createRover } from './rover-model.js';
-
-// Per 60th of a second (see onFrame)
-const DRIVE_SPEED = 0.08; // Tiles
-const MAX_DRIVE_STEPS = 360; // Long routes speed up to finish within 6 seconds
-const DUST_CHANCE = 0.4; // While on sand
-const ROVER_START_ANGLE = Math.PI / 4;
+import { animateHover, getRover } from './rover-model.js';
+import { placeAtStart, startDrive } from './rover-motion.js';
+import { clearTracks } from './tracks.js';
 
 // Invisible shapes that getTileAt() tests. The ground itself has too many triangles for that.
 // The top face sits at TILE_SURFACE. The base extends down into the ground.
@@ -35,12 +31,13 @@ const BATTERY = {
 
 const raycaster = new THREE.Raycaster();
 
+let grid = null;
 let tiles = [];
 let pickups = [];
 let rover = null;
 let flag = null;
 
-/** The rover's current drive, or null when parked. */
+/** The rover's current drive, or null when parked: { move, onComplete }. */
 let drive = null;
 
 function addTileMesh(geometry, position, tile) {
@@ -66,7 +63,7 @@ function addTile(tile) {
     boulder.scale.set(1, 1.5, 1);
 }
 
-function addPickup({ geometry, material, lift }, position, grid) {
+function addPickup({ geometry, material, lift }, position) {
     const pickup = new THREE.Mesh(geometry, material);
     pickup.position.copy(getWorldPosition(position, grid[position.r][position.c], lift));
     scene.add(pickup);
@@ -103,14 +100,15 @@ function createFlag() {
  */
 export function showLevel(level, skinId) {
     clearLevel();
-    const { grid, start, end, waypoint, batteries = [] } = level;
+    const { end, waypoint, batteries = [] } = level;
+    ({ grid } = level);
 
     grid.forEach((row, r) => row.forEach((cost, c) => addTile({ r, c, cost })));
     showBoard(grid);
-    if (waypoint) addPickup(WAYPOINT, waypoint, grid);
-    batteries.forEach((battery) => addPickup(BATTERY, battery, grid));
+    if (waypoint) addPickup(WAYPOINT, waypoint);
+    batteries.forEach((battery) => addPickup(BATTERY, battery));
 
-    rover = createRover(skinId);
+    rover = getRover(skinId);
     scene.add(rover);
     parkRover(level);
 
@@ -122,21 +120,22 @@ export function showLevel(level, skinId) {
 export function clearLevel() {
     drive = null;
     clearMarkers();
+    clearTracks();
+    clearDust();
     showBoard(null);
     scene.remove(...tiles, ...pickups);
     tiles = [];
     pickups = [];
-    if (rover) removeAndDispose(rover);
+    if (rover) scene.remove(rover);
     if (flag) removeAndDispose(flag);
     rover = null;
     flag = null;
 }
 
 /** Stops the rover and returns it to the starting tile. */
-export function parkRover({ grid, start }) {
+export function parkRover(level) {
     drive = null;
-    rover.position.copy(getWorldPosition(start, grid[start.r][start.c], TILE_SURFACE));
-    rover.rotation.set(0, ROVER_START_ANGLE, 0);
+    placeAtStart(rover, level);
 }
 
 /** Drives the rover along a path. Without WebGL, completes immediately. */
@@ -145,33 +144,15 @@ export function driveRover(path, onComplete) {
         onComplete();
         return;
     }
-    const speed = Math.max(DRIVE_SPEED, path.length / MAX_DRIVE_STEPS);
-    drive = { path, speed, index: 0, progress: 0, onComplete };
+    drive = { move: startDrive(rover, grid, path), onComplete };
 }
 
 function updateDrive(step) {
-    drive.progress += drive.speed * step;
-    while (drive.progress >= 1 && drive.index < drive.path.length - 1) {
-        drive.progress--;
-        drive.index++;
-    }
+    if (!drive.move(step)) return;
 
-    const from = drive.path[drive.index];
-    const to = drive.path[drive.index + 1];
-
-    if (!to) {
-        rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE));
-        const { onComplete } = drive;
-        drive = null;
-        onComplete();
-        return;
-    }
-
-    const target = getWorldPosition(to, to.cost, TILE_SURFACE);
-    rover.position.copy(getWorldPosition(from, from.cost, TILE_SURFACE)).lerp(target, drive.progress);
-    rover.lookAt(target.x, rover.position.y, target.z);
-
-    if (from.cost === TERRAIN.SAND && Math.random() < DUST_CHANCE * step) spawnDust(rover.position);
+    const { onComplete } = drive;
+    drive = null;
+    onComplete();
 }
 
 /**
@@ -190,7 +171,7 @@ export function getTileAt(clientX, clientY) {
 
 onFrame((step) => {
     if (drive) updateDrive(step);
-    else if (rover) animateHover(rover);
+    if (rover) animateHover(rover);
 
     updateDust(step);
     updateMarkers(step);

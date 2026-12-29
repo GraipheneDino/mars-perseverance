@@ -26,11 +26,13 @@ const addTerrain = (i) => `
  *
  * @param {{ color: THREE.Texture, normal: THREE.Texture, arm: THREE.Texture }[]} sets Crust, crater, sand.
  * @param {{ value: number }} borderStrength How dark the tile borders are, from 0 to 1. Can change later.
+ * @param {THREE.Texture} trackMap Covers the board. Its alpha is the depth of the wheel tracks.
  */
-export function createGroundMaterial(sets, borderStrength) {
+export function createGroundMaterial(sets, borderStrength, trackMap) {
     const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const uniforms = {
         borderStrength,
+        trackMap: { value: trackMap },
         colorMaps: { value: sets.map(({ color }) => color) },
         normalMaps: { value: sets.map(({ normal }) => normal) },
         armMaps: { value: sets.map(({ arm }) => arm) },
@@ -58,6 +60,7 @@ export function createGroundMaterial(sets, borderStrength) {
                 uniform sampler2D armMaps[3]; // Ambient occlusion, roughness, metalness
                 uniform vec3 terrainColors[3];
                 uniform float borderStrength;
+                uniform sampler2D trackMap;
                 varying vec4 vGround;
                 varying vec2 vGroundPosition;`)
             .replace('#include <map_fragment>', `
@@ -83,7 +86,9 @@ export function createGroundMaterial(sets, borderStrength) {
                 vec2 toBorder = min(fract(vGroundPosition), 1.0 - fract(vGroundPosition));
                 float line = 1.0 - smoothstep(0.0, max(0.035, 1.5 * fwidth(vGroundPosition.x)), min(toBorder.x, toBorder.y));
                 float isOnBoard = step(max(abs(vGroundPosition.x), abs(vGroundPosition.y)), ${HALF_BOARD}.035);
-                diffuseColor.rgb *= (1.0 - borderStrength * line * isOnBoard) * vGround.w;`)
+                diffuseColor.rgb *= (1.0 - borderStrength * line * isOnBoard) * vGround.w;
+                vec2 boardUv = vGroundPosition / ${GRID_SIZE}.0 + 0.5;
+                diffuseColor.rgb *= 1.0 - 0.75 * isOnBoard * texture2D(trackMap, boardUv).a;`)
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = arm.g;')
             .replace('#include <normal_fragment_maps>', `
                 bump = bump * 2.0 - 1.0;

@@ -5,6 +5,13 @@ const WHEEL_ZOOM_SPEED = 0.015;
 const PINCH_ZOOM_SPEED = 0.05;
 const DRAW_SAMPLE_DISTANCE = 6; // Pixels
 
+let isCameraDragged = false;
+
+/** Whether the player is turning the camera right now. */
+export function isOrbiting() {
+    return isCameraDragged;
+}
+
 function getTouchDistance([a, b]) {
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 }
@@ -23,12 +30,11 @@ function getTouchDistance([a, b]) {
  * @param {() => void} handlers.onDrawCancel A second finger turned the gesture into a pinch.
  */
 export function setupPointerControls(canvas, handlers) {
-    let isOrbiting = false;
     let lastPosition = { x: 0, y: 0 };
     let lastTouchDistance = null;
 
     function startOrbit({ clientX, clientY }) {
-        isOrbiting = true;
+        isCameraDragged = true;
         lastPosition = { x: clientX, y: clientY };
     }
 
@@ -57,7 +63,7 @@ export function setupPointerControls(canvas, handlers) {
     });
 
     canvas.addEventListener('pointermove', (event) => {
-        if (isOrbiting) {
+        if (isCameraDragged) {
             continueOrbit(event);
             return;
         }
@@ -66,7 +72,7 @@ export function setupPointerControls(canvas, handlers) {
 
     // On window, so releasing the pointer over the UI also ends the gesture.
     window.addEventListener('pointerup', () => {
-        if (isOrbiting) isOrbiting = false;
+        if (isCameraDragged) isCameraDragged = false;
         else if (handlers.isDrawing()) handlers.onDrawEnd();
     });
 
@@ -78,7 +84,7 @@ export function setupPointerControls(canvas, handlers) {
 
     canvas.addEventListener('touchstart', ({ touches }) => {
         if (touches.length === 2) {
-            isOrbiting = false;
+            isCameraDragged = false;
             handlers.onDrawCancel();
             lastTouchDistance = getTouchDistance(touches);
         } else if (touches.length === 1 && !handlers.isDrawing()) {
@@ -88,7 +94,7 @@ export function setupPointerControls(canvas, handlers) {
 
     canvas.addEventListener('touchmove', (event) => {
         const { touches } = event;
-        if (isOrbiting && touches.length === 1) {
+        if (isCameraDragged && touches.length === 1) {
             event.preventDefault();
             continueOrbit(touches[0]);
         } else if (touches.length === 2 && lastTouchDistance !== null) {
@@ -102,7 +108,7 @@ export function setupPointerControls(canvas, handlers) {
     canvas.addEventListener('touchend', ({ touches }) => {
         if (touches.length < 2) {
             lastTouchDistance = null;
-            isOrbiting = false;
+            isCameraDragged = false;
         }
     });
 }

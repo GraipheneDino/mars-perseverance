@@ -3,6 +3,7 @@ import { GRID_SIZE, TERRAIN } from '../config.js';
 import { createGroundMaterial } from './ground-material.js';
 import { createBoardGeometry, createPlainGeometry, loadHills } from './ground-mesh.js';
 import { createRocks, placeBoulders } from './rocks.js';
+import { trackMap } from './tracks.js';
 
 const ASSETS = 'assets/ground/';
 const BORDER_STRENGTH = 0.55;
@@ -45,7 +46,7 @@ export function createLandscape() {
         color: createTexture(terrain, 'color'),
         normal: createTexture(terrain, 'normal'),
         arm: createTexture(terrain, 'arm')
-    })), borderStrength);
+    })), borderStrength, trackMap);
 
     emptyBoardGeometry = createBoardGeometry(EMPTY_GRID);
     board = new THREE.Mesh(emptyBoardGeometry, material);
